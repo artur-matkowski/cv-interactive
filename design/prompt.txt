@@ -1,0 +1,69 @@
+Design a modern, professional Interactive Portfolio web application with a split-panel layout.                                                                                                 
+                                                                                                                                                                                                 
+  OVERALL LAYOUT:                                                                                                                                                                                
+  - Full-screen two-panel design with a left chat panel (40% width) and right demo panel (60% width)                                                                                             
+  - Dark sidebar navigation is NOT needed - this is a clean, minimal design                                                                                                                      
+  - Subtle bottom status bar spanning full width                                                                                                                                                 
+  - Modern color scheme: white background with subtle gray accents, primary accent color is a professional blue (#2563eb)                                                                        
+  - Clean sans-serif typography (Inter or similar)                                                                                                                                               
+                                                                                                                                                                                                 
+  LEFT PANEL - CHAT INTERFACE:                                                                                                                                                                   
+  - White background with subtle left border                                                                                                                                                     
+  - Top area: Small portfolio owner branding/avatar                                                                                                                                              
+  - Main area: Scrollable message history                                                                                                                                                        
+    - User messages: Right-aligned, blue background, white text, rounded corners                                                                                                                 
+    - AI messages: Left-aligned, light gray background (#f3f4f6), dark text, rounded corners                                                                                                     
+    - Messages should have subtle shadows and spacing                                                                                                                                            
+  - Streaming indicator: Three animated dots when AI is typing                                                                                                                                   
+  - Bottom: Chat input field with rounded corners, subtle border, and a send button icon                                                                                                         
+  - Small "Context refreshed" toast notification (semi-transparent, appears temporarily)                                                                                                         
+                                                                                                                                                                                                 
+  RIGHT PANEL - DEMO AREA:                                                                                                                                                                       
+  - Initially shows a grid of 4-6 project cards (2 columns)                                                                                                                                      
+  - Project cards:                                                                                                                                                                               
+    - Thumbnail image at top (16:9 ratio placeholder)                                                                                                                                            
+    - Project name in bold below                                                                                                                                                                 
+    - Short 2-line description in gray                                                                                                                                                           
+    - Subtle hover effect (slight elevation/shadow)                                                                                                                                              
+    - Rounded corners (12px)                                                                                                                                                                     
+    - White background with thin border                                                                                                                                                          
+                                                                                                                                                                                                 
+  MINIMIZED PROJECT LIST STATE:                                                                                                                                                                  
+  - When a project is selected, the project list slides and minimizes to a narrow vertical strip on the left side of the demo panel                                                              
+  - Strip shows small circular thumbnails stacked vertically                                                                                                                                     
+  - Active project highlighted with blue ring                                                                                                                                                    
+  - Small expand button at bottom                                                                                                                                                                
+                                                                                                                                                                                                 
+  DEMO VIEW STATE:                                                                                                                                                                               
+  - Clean iframe-like container with thin border                                                                                                                                                 
+  - Small breadcrumb showing "Projects > [Project Name]" at top                                                                                                                                  
+  - The demo content area is 90% of the panel                                                                                                                                                    
+  - Back button to return to full project list                                                                                                                                                   
+                                                                                                                                                                                                 
+  VISUAL FEEDBACK ELEMENTS:                                                                                                                                                                      
+  - Pulsating circle indicator: A semi-transparent blue circle that pulses/breathes at coordinates before LLM-triggered actions (show this somewhere as an overlay example)                      
+  - Loading spinners: Minimal, centered spinners for both panels during initial load                                                                                                             
+                                                                                                                                                                                                 
+  LINK EXPIRED PAGE (separate full-page design):                                                                                                                                                 
+  - Centered content, no panels                                                                                                                                                                  
+  - Lock icon at top                                                                                                                                                                             
+  - Heading: "This link has expired"                                                                                                                                                             
+  - Subtext explaining the link reached its usage limit                                                                                                                                          
+  - Optional contact email link                                                                                                                                                                  
+  - Clean, professional, sympathetic tone                                                                                                                                                        
+                                                                                                                                                                                                 
+  ADMIN LOGIN PAGE (separate design):                                                                                                                                                            
+  - Centered login card on subtle gradient background                                                                                                                                            
+  - Password field only (single admin)                                                                                                                                                           
+  - Login button in primary blue                                                                                                                                                                 
+  - Minimal branding at top                                                                                                                                                                      
+                                                                                                                                                                                                 
+  ADMIN DASHBOARD:                                                                                                                                                                               
+  - Top navigation bar with logo and logout button                                                                                                                                               
+  - Three stat cards in a row: Total Projects, Active Slugs, Current Model                                                                                                                       
+  - Table showing slug usage (columns: Slug name, Used/Limit, Status with colored badges, Actions)                                                                                               
+  - Quick action buttons: New Project, New Slug, Preview Portfolio                                                                                                                               
+  - Clean white cards with subtle shadows                                                                                                                                                        
+                                                                                                                                                                                                 
+  Make it feel modern like Vercel, Linear, or Notion - minimal, professional, with excellent whitespace and typography hierarchy. Mobile responsive with stacked panels on smaller screens.      
+                          
