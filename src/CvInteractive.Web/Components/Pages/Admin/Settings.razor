@@ -1,0 +1,268 @@
+@page "/admin/settings"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inject IAdminConfigRepository ConfigRepository
+
+<PageTitle>Settings - CV Interactive Admin</PageTitle>
+
+<div class="space-y-6">
+    <h1 class="text-2xl font-bold text-gray-900">Settings</h1>
+
+    @if (SaveMessage != null)
+    {
+        <div class="@(SaveSuccess ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700") px-4 py-3 rounded">
+            @SaveMessage
+        </div>
+    }
+
+    <div class="bg-white rounded-lg shadow">
+        <div class="p-6 border-b border-gray-200">
+            <h2 class="text-lg font-medium text-gray-900">LLM Configuration</h2>
+            <p class="text-sm text-gray-500 mt-1">Configure the AI model for chat interactions</p>
+        </div>
+        <div class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Provider</label>
+                <select @bind="LlmProvider" class="w-full border rounded-lg px-3 py-2">
+                    <option value="Mock">Mock (Development - No API key required)</option>
+                    <option value="OpenAI">OpenAI</option>
+                    <option value="Custom">Custom OpenAI-compatible API</option>
+                </select>
+            </div>
+
+            @if (LlmProvider != "Mock")
+            {
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">API Key</label>
+                    <div class="relative">
+                        <input type="@(ShowApiKey ? "text" : "password")"
+                               @bind="ApiKey"
+                               placeholder="sk-..."
+                               class="w-full border rounded-lg px-3 py-2 pr-10" />
+                        <button type="button"
+                                @onclick="() => ShowApiKey = !ShowApiKey"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700">
+                            @if (ShowApiKey)
+                            {
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                                </svg>
+                            }
+                            else
+                            {
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                </svg>
+                            }
+                        </button>
+                    </div>
+                    <p class="text-sm text-gray-500 mt-1">Your API key is stored securely in the database</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Model</label>
+                    <select @bind="LlmModel" class="w-full border rounded-lg px-3 py-2">
+                        <option value="gpt-4o">GPT-4o (Recommended)</option>
+                        <option value="gpt-4o-mini">GPT-4o Mini (Faster, cheaper)</option>
+                        <option value="gpt-4-turbo">GPT-4 Turbo</option>
+                        <option value="gpt-3.5-turbo">GPT-3.5 Turbo (Budget option)</option>
+                    </select>
+                </div>
+
+                @if (LlmProvider == "Custom")
+                {
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">API Base URL</label>
+                        <input type="text" @bind="ApiBaseUrl" placeholder="https://api.openai.com/v1/"
+                               class="w-full border rounded-lg px-3 py-2" />
+                        <p class="text-sm text-gray-500 mt-1">Base URL for OpenAI-compatible API (e.g., Azure OpenAI, local LLM)</p>
+                    </div>
+                }
+            }
+
+            @if (!string.IsNullOrEmpty(ApiKeyStatus))
+            {
+                <div class="flex items-center gap-2 text-sm @(ApiKeyValid ? "text-green-600" : "text-yellow-600")">
+                    @if (ApiKeyValid)
+                    {
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                        </svg>
+                    }
+                    else
+                    {
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+                        </svg>
+                    }
+                    @ApiKeyStatus
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="bg-white rounded-lg shadow">
+        <div class="p-6 border-b border-gray-200">
+            <h2 class="text-lg font-medium text-gray-900">Greeting Message</h2>
+            <p class="text-sm text-gray-500 mt-1">Customize the initial greeting visitors see</p>
+        </div>
+        <div class="p-6">
+            <textarea @bind="GreetingTemplate" rows="4"
+                      placeholder="Hello! Welcome to my portfolio. I'm your AI assistant..."
+                      class="w-full border rounded-lg px-3 py-2"></textarea>
+            <p class="text-sm text-gray-500 mt-1">Leave empty for AI-generated greeting</p>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-lg shadow">
+        <div class="p-6 border-b border-gray-200">
+            <h2 class="text-lg font-medium text-gray-900">Security</h2>
+            <p class="text-sm text-gray-500 mt-1">Update admin password</p>
+        </div>
+        <div class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">New Password</label>
+                <input type="password" @bind="NewPassword" class="w-full border rounded-lg px-3 py-2" />
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
+                <input type="password" @bind="ConfirmPassword" class="w-full border rounded-lg px-3 py-2" />
+            </div>
+            @if (PasswordError != null)
+            {
+                <p class="text-red-500 text-sm">@PasswordError</p>
+            }
+            <button @onclick="UpdatePassword" class="px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-900">
+                Update Password
+            </button>
+        </div>
+    </div>
+
+    <div class="flex justify-end">
+        <button @onclick="SaveSettings" disabled="@IsSaving"
+                class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-blue-400">
+            @if (IsSaving)
+            {
+                <span class="flex items-center gap-2">
+                    <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Saving...
+                </span>
+            }
+            else
+            {
+                <span>Save Settings</span>
+            }
+        </button>
+    </div>
+</div>
+
+@code {
+    private string LlmProvider { get; set; } = "Mock";
+    private string LlmModel { get; set; } = "gpt-4o";
+    private string ApiKey { get; set; } = "";
+    private string ApiBaseUrl { get; set; } = "";
+    private string GreetingTemplate { get; set; } = "";
+    private string NewPassword { get; set; } = "";
+    private string ConfirmPassword { get; set; } = "";
+    private string? PasswordError { get; set; }
+    private string? SaveMessage { get; set; }
+    private bool SaveSuccess { get; set; }
+    private bool ShowApiKey { get; set; }
+    private bool IsSaving { get; set; }
+    private string? ApiKeyStatus { get; set; }
+    private bool ApiKeyValid { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        LlmProvider = await ConfigRepository.GetValueAsync("LlmProvider") ?? "Mock";
+        LlmModel = await ConfigRepository.GetValueAsync("LlmModel") ?? "gpt-4o";
+        ApiKey = await ConfigRepository.GetValueAsync("LlmApiKey") ?? "";
+        ApiBaseUrl = await ConfigRepository.GetValueAsync("LlmApiBaseUrl") ?? "";
+        GreetingTemplate = await ConfigRepository.GetValueAsync("GreetingTemplate") ?? "";
+
+        UpdateApiKeyStatus();
+    }
+
+    private void UpdateApiKeyStatus()
+    {
+        if (LlmProvider == "Mock")
+        {
+            ApiKeyStatus = null;
+            return;
+        }
+
+        if (string.IsNullOrEmpty(ApiKey))
+        {
+            ApiKeyStatus = "API key not configured - chat will use mock responses";
+            ApiKeyValid = false;
+        }
+        else
+        {
+            ApiKeyStatus = "API key configured";
+            ApiKeyValid = true;
+        }
+    }
+
+    private async Task SaveSettings()
+    {
+        IsSaving = true;
+        StateHasChanged();
+
+        await ConfigRepository.SetValueAsync("LlmProvider", LlmProvider);
+        await ConfigRepository.SetValueAsync("LlmModel", LlmModel);
+        await ConfigRepository.SetValueAsync("LlmApiKey", ApiKey);
+        await ConfigRepository.SetValueAsync("LlmApiBaseUrl", ApiBaseUrl);
+        await ConfigRepository.SetValueAsync("GreetingTemplate", GreetingTemplate);
+
+        UpdateApiKeyStatus();
+
+        IsSaving = false;
+        SaveSuccess = true;
+        SaveMessage = "Settings saved successfully! Changes will take effect for new chat sessions.";
+
+        await Task.Delay(3000);
+        SaveMessage = null;
+        StateHasChanged();
+    }
+
+    private async Task UpdatePassword()
+    {
+        PasswordError = null;
+
+        if (string.IsNullOrEmpty(NewPassword))
+        {
+            PasswordError = "Password cannot be empty";
+            return;
+        }
+
+        if (NewPassword != ConfirmPassword)
+        {
+            PasswordError = "Passwords do not match";
+            return;
+        }
+
+        if (NewPassword.Length < 8)
+        {
+            PasswordError = "Password must be at least 8 characters";
+            return;
+        }
+
+        var hash = CvInteractive.Web.Services.AuthService.HashPassword(NewPassword);
+        await ConfigRepository.SetValueAsync("AdminPasswordHash", hash);
+
+        NewPassword = "";
+        ConfirmPassword = "";
+
+        SaveSuccess = true;
+        SaveMessage = "Password updated successfully!";
+
+        await Task.Delay(3000);
+        SaveMessage = null;
+        StateHasChanged();
+    }
+}

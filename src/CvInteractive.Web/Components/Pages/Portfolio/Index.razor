@@ -1,0 +1,75 @@
+@page "/{Slug}"
+@layout MainLayout
+@rendermode InteractiveServer
+@inject ISlugRepository SlugRepository
+@inject NavigationManager Navigation
+
+<PageTitle>CV Interactive Portfolio</PageTitle>
+
+@if (IsLoading)
+{
+    <div class="min-h-screen flex items-center justify-center">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+    </div>
+}
+else if (IsExpired)
+{
+    <Expired />
+}
+else
+{
+    <div class="h-screen flex flex-col md:flex-row">
+        <div class="w-full md:w-2/5 h-1/2 md:h-full border-r border-gray-700">
+            <ChatPanel SessionId="@SessionId" CurrentProject="@SelectedProject" OnToolAction="HandleToolAction" />
+        </div>
+
+        <div class="w-full md:w-3/5 h-1/2 md:h-full">
+            <DemoPanel @ref="demoPanel" CurrentProject="@SelectedProject" CurrentProjectChanged="HandleProjectChanged" OnDemoAction="HandleDemoAction" />
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string Slug { get; set; } = string.Empty;
+
+    private DemoPanel? demoPanel;
+    private bool IsLoading { get; set; } = true;
+    private bool IsExpired { get; set; }
+    private string SessionId { get; set; } = string.Empty;
+    private Project? SelectedProject { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        SessionId = Guid.NewGuid().ToString();
+
+        var slug = await SlugRepository.GetByValueAsync(Slug);
+
+        if (slug == null || slug.IsExpired)
+        {
+            IsExpired = true;
+        }
+        else
+        {
+            await SlugRepository.IncrementEntryCountAsync(Slug);
+        }
+
+        IsLoading = false;
+    }
+
+    private void HandleProjectChanged(Project? project)
+    {
+        SelectedProject = project;
+        StateHasChanged();
+    }
+
+    private Task HandleToolAction(string action)
+    {
+        return Task.CompletedTask;
+    }
+
+    private Task HandleDemoAction(string action)
+    {
+        return Task.CompletedTask;
+    }
+}

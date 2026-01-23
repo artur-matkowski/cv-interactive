@@ -1,0 +1,247 @@
+@page "/admin/slugs"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inject ISlugRepository SlugRepository
+@inject NavigationManager Navigation
+
+<PageTitle>Slugs - CV Interactive Admin</PageTitle>
+
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <h1 class="text-2xl font-bold text-gray-900">Portfolio Slugs</h1>
+        <button @onclick="ShowCreateModal" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">
+            Generate Slug
+        </button>
+    </div>
+
+    @if (SlugItems.Any())
+    {
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Slug</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Usage</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Last Accessed</th>
+                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    @foreach (var slug in SlugItems)
+                    {
+                        <tr>
+                            <td class="px-6 py-4">
+                                <div class="flex items-center gap-2">
+                                    <code class="text-sm bg-gray-100 px-2 py-1 rounded">@slug.SlugValue</code>
+                                    <button @onclick="() => CopySlugUrl(slug)" class="text-gray-400 hover:text-gray-600">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-24 bg-gray-200 rounded-full h-2">
+                                        <div class="@(slug.IsExpired ? "bg-red-500" : "bg-blue-500") h-2 rounded-full"
+                                             style="width: @(Math.Min(100, (slug.CurrentEntries * 100 / slug.EntryLimit)))%"></div>
+                                    </div>
+                                    <span class="text-sm text-gray-500">@slug.CurrentEntries / @slug.EntryLimit</span>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4">
+                                @if (slug.IsExpired)
+                                {
+                                    <span class="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800">Expired</span>
+                                }
+                                else if (!slug.Active)
+                                {
+                                    <span class="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800">Inactive</span>
+                                }
+                                else
+                                {
+                                    <span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Active</span>
+                                }
+                            </td>
+                            <td class="px-6 py-4 text-sm text-gray-500">
+                                @(slug.LastAccessedAt?.ToString("MMM d, yyyy HH:mm") ?? "Never")
+                            </td>
+                            <td class="px-6 py-4 text-right text-sm font-medium space-x-2">
+                                <button @onclick="() => ShowEditModal(slug)" class="text-blue-600 hover:text-blue-900">Edit</button>
+                                <button @onclick="() => ToggleActive(slug)" class="@(slug.Active ? "text-yellow-600 hover:text-yellow-900" : "text-green-600 hover:text-green-900")">
+                                    @(slug.Active ? "Deactivate" : "Activate")
+                                </button>
+                                <button @onclick="() => DeleteSlug(slug)" class="text-red-600 hover:text-red-900">Delete</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="bg-white rounded-lg shadow p-12 text-center">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            </svg>
+            <h3 class="mt-4 text-lg font-medium text-gray-900">No slugs</h3>
+            <p class="mt-2 text-gray-500">Generate a slug to share your portfolio.</p>
+            <button @onclick="ShowCreateModal" class="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">
+                Generate Slug
+            </button>
+        </div>
+    }
+</div>
+
+@if (CopiedSlug != null)
+{
+    <div class="fixed bottom-4 right-4 bg-green-600 text-white px-4 py-2 rounded-lg shadow-lg">
+        Copied to clipboard!
+    </div>
+}
+
+@if (ShowModal)
+{
+    <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-md">
+            <h2 class="text-xl font-bold text-gray-900 mb-4">@(EditingSlug == null ? "Generate New Slug" : "Edit Slug")</h2>
+
+            <EditForm Model="@slugForm" OnValidSubmit="SaveSlug">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Slug Value</label>
+                        @if (EditingSlug == null)
+                        {
+                            <div class="flex gap-2">
+                                <InputText @bind-Value="slugForm.SlugValue" class="flex-1 border rounded-lg px-3 py-2" placeholder="custom-slug" />
+                                <button type="button" @onclick="GenerateRandomSlug" class="px-3 py-2 border rounded-lg hover:bg-gray-50">
+                                    Random
+                                </button>
+                            </div>
+                            <p class="text-sm text-gray-500 mt-1">Leave empty to auto-generate</p>
+                        }
+                        else
+                        {
+                            <code class="block bg-gray-100 px-3 py-2 rounded">@EditingSlug.SlugValue</code>
+                        }
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Entry Limit</label>
+                        <InputNumber @bind-Value="slugForm.EntryLimit" class="w-full border rounded-lg px-3 py-2" />
+                        <p class="text-sm text-gray-500 mt-1">Maximum number of visits allowed</p>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-3 mt-6">
+                    <button type="button" @onclick="CloseModal" class="px-4 py-2 border rounded-lg hover:bg-gray-50">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                        @(EditingSlug == null ? "Generate" : "Save")
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private List<Slug> SlugItems { get; set; } = new();
+    private bool ShowModal { get; set; }
+    private Slug? EditingSlug { get; set; }
+    private SlugForm slugForm { get; set; } = new();
+    private string? CopiedSlug { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSlugs();
+    }
+
+    private async Task LoadSlugs()
+    {
+        SlugItems = (await SlugRepository.GetAllAsync()).ToList();
+    }
+
+    private void ShowCreateModal()
+    {
+        EditingSlug = null;
+        slugForm = new SlugForm { EntryLimit = 100 };
+        GenerateRandomSlug();
+        ShowModal = true;
+    }
+
+    private void ShowEditModal(Slug slug)
+    {
+        EditingSlug = slug;
+        slugForm = new SlugForm { SlugValue = slug.SlugValue, EntryLimit = slug.EntryLimit };
+        ShowModal = true;
+    }
+
+    private void CloseModal()
+    {
+        ShowModal = false;
+    }
+
+    private void GenerateRandomSlug()
+    {
+        var chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+        var random = new Random();
+        slugForm.SlugValue = new string(Enumerable.Repeat(chars, 8).Select(s => s[random.Next(s.Length)]).ToArray());
+    }
+
+    private async Task SaveSlug()
+    {
+        if (EditingSlug == null)
+        {
+            var slug = new Slug
+            {
+                SlugValue = string.IsNullOrEmpty(slugForm.SlugValue) ? Guid.NewGuid().ToString()[..8] : slugForm.SlugValue,
+                EntryLimit = slugForm.EntryLimit
+            };
+            await SlugRepository.CreateAsync(slug);
+        }
+        else
+        {
+            EditingSlug.EntryLimit = slugForm.EntryLimit;
+            await SlugRepository.UpdateAsync(EditingSlug);
+        }
+
+        CloseModal();
+        await LoadSlugs();
+    }
+
+    private async Task ToggleActive(Slug slug)
+    {
+        slug.Active = !slug.Active;
+        await SlugRepository.UpdateAsync(slug);
+        await LoadSlugs();
+    }
+
+    private async Task DeleteSlug(Slug slug)
+    {
+        await SlugRepository.DeleteAsync(slug.Id);
+        await LoadSlugs();
+    }
+
+    private async Task CopySlugUrl(Slug slug)
+    {
+        var url = $"{Navigation.BaseUri}{slug.SlugValue}";
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", url);
+        CopiedSlug = slug.SlugValue;
+        StateHasChanged();
+
+        await Task.Delay(2000);
+        CopiedSlug = null;
+        StateHasChanged();
+    }
+
+    private class SlugForm
+    {
+        public string? SlugValue { get; set; }
+        public int EntryLimit { get; set; } = 100;
+    }
+}

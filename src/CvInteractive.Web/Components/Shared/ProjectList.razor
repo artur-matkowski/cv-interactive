@@ -1,0 +1,85 @@
+@namespace CvInteractive.Web.Components.Shared
+@inject IProjectRepository ProjectRepository
+
+<div class="h-full overflow-y-auto p-6 @(IsMinimized ? "w-16" : "w-full")">
+    @if (IsMinimized)
+    {
+        <button @onclick="ToggleMinimize"
+                class="w-full h-full flex items-center justify-center text-gray-400 hover:text-white transition-colors">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+            </svg>
+        </button>
+    }
+    else
+    {
+        <div class="flex items-center justify-between mb-6">
+            <h2 class="text-2xl font-bold text-white">Projects</h2>
+            @if (ShowMinimizeButton)
+            {
+                <button @onclick="ToggleMinimize"
+                        class="text-gray-400 hover:text-white transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                    </svg>
+                </button>
+            }
+        </div>
+
+        @if (IsLoading)
+        {
+            <div class="flex items-center justify-center py-8">
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
+            </div>
+        }
+        else if (Projects.Any())
+        {
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                @foreach (var project in Projects)
+                {
+                    <ProjectCard Project="project" OnProjectSelected="HandleProjectSelected" />
+                }
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-8 text-gray-400">
+                <p>No projects available yet.</p>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter]
+    public EventCallback<Project> OnProjectSelected { get; set; }
+
+    [Parameter]
+    public bool ShowMinimizeButton { get; set; } = false;
+
+    private List<Project> Projects { get; set; } = new();
+    private bool IsLoading { get; set; } = true;
+    private bool IsMinimized { get; set; } = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProjects();
+    }
+
+    private async Task LoadProjects()
+    {
+        IsLoading = true;
+        Projects = (await ProjectRepository.GetAllAsync()).ToList();
+        IsLoading = false;
+    }
+
+    private async Task HandleProjectSelected(Project project)
+    {
+        await OnProjectSelected.InvokeAsync(project);
+    }
+
+    private void ToggleMinimize()
+    {
+        IsMinimized = !IsMinimized;
+    }
+}

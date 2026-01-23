@@ -1,0 +1,66 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+*.log
+.vs/
+.vscode/
+
+## Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+msbuild.log
+msbuild.err
+msbuild.wrn
+
+## NuGet
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+*.lock.json
+
+## Rider
+.idea/
+
+## User-specific files
+*.rsuser
+*.userprefs
+
+## Database
+*.db
+*.sqlite
+
+## Demo uploads
+wwwroot/demos/*
+!wwwroot/demos/.gitkeep
+wwwroot/thumbnails/*
+!wwwroot/thumbnails/.gitkeep
+
+## Docker
+docker/.env
+
+## Secrets
+appsettings.*.json
+!appsettings.json
+!appsettings.Development.json.example
+
+## OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
