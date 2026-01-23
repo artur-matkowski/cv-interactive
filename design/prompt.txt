@@ -4,18 +4,18 @@ Design a modern, professional Interactive Portfolio web application with a split
   - Full-screen two-panel design with a left chat panel (40% width) and right demo panel (60% width)                                                                                             
   - Dark sidebar navigation is NOT needed - this is a clean, minimal design                                                                                                                      
   - Subtle bottom status bar spanning full width                                                                                                                                                 
-  - Modern color scheme: white background with subtle gray accents, primary accent color is a professional blue (#2563eb)                                                                        
-  - Clean sans-serif typography (Inter or similar)                                                                                                                                               
+  - Modern color scheme: navy blue background (#0f172a) with lighter navy accents (#1e293b), primary accent color is a vibrant cyan-blue (#38bdf8)                                                                        
+  - Clean sans-serif typography (Inter or similar), white/light gray text (#e2e8f0) for readability on dark backgrounds                                                                                                                                               
                                                                                                                                                                                                  
   LEFT PANEL - CHAT INTERFACE:                                                                                                                                                                   
-  - White background with subtle left border                                                                                                                                                     
+  - Navy blue background (#1e293b) with subtle lighter border (#334155)                                                                                                                                                     
   - Top area: Small portfolio owner branding/avatar                                                                                                                                              
   - Main area: Scrollable message history                                                                                                                                                        
-    - User messages: Right-aligned, blue background, white text, rounded corners                                                                                                                 
-    - AI messages: Left-aligned, light gray background (#f3f4f6), dark text, rounded corners                                                                                                     
+    - User messages: Right-aligned, cyan-blue accent background (#38bdf8), dark navy text (#0f172a), rounded corners                                                                                                                 
+    - AI messages: Left-aligned, darker navy background (#0f172a), light gray text (#e2e8f0), rounded corners                                                                                                     
     - Messages should have subtle shadows and spacing                                                                                                                                            
   - Streaming indicator: Three animated dots when AI is typing                                                                                                                                   
-  - Bottom: Chat input field with rounded corners, subtle border, and a send button icon                                                                                                         
+  - Bottom: Chat input field with navy background (#0f172a), rounded corners, subtle lighter border (#334155), light text, and a cyan-blue send button icon                                                                                                         
   - Small "Context refreshed" toast notification (semi-transparent, appears temporarily)                                                                                                         
                                                                                                                                                                                                  
   RIGHT PANEL - DEMO AREA:                                                                                                                                                                       
@@ -23,47 +23,47 @@ Design a modern, professional Interactive Portfolio web application with a split
   - Project cards:                                                                                                                                                                               
     - Thumbnail image at top (16:9 ratio placeholder)                                                                                                                                            
     - Project name in bold below                                                                                                                                                                 
-    - Short 2-line description in gray                                                                                                                                                           
+    - Short 2-line description in light gray (#94a3b8)                                                                                                                                                           
     - Subtle hover effect (slight elevation/shadow)                                                                                                                                              
     - Rounded corners (12px)                                                                                                                                                                     
-    - White background with thin border                                                                                                                                                          
+    - Navy blue background (#1e293b) with thin lighter border (#334155), white text for project name                                                                                                                                                          
                                                                                                                                                                                                  
   MINIMIZED PROJECT LIST STATE:                                                                                                                                                                  
   - When a project is selected, the project list slides and minimizes to a narrow vertical strip on the left side of the demo panel                                                              
   - Strip shows small circular thumbnails stacked vertically                                                                                                                                     
-  - Active project highlighted with blue ring                                                                                                                                                    
+  - Active project highlighted with cyan-blue ring (#38bdf8)                                                                                                                                                    
   - Small expand button at bottom                                                                                                                                                                
                                                                                                                                                                                                  
   DEMO VIEW STATE:                                                                                                                                                                               
-  - Clean iframe-like container with thin border                                                                                                                                                 
+  - Clean iframe-like container with thin lighter border (#334155), navy background                                                                                                                                                 
   - Small breadcrumb showing "Projects > [Project Name]" at top                                                                                                                                  
   - The demo content area is 90% of the panel                                                                                                                                                    
   - Back button to return to full project list                                                                                                                                                   
                                                                                                                                                                                                  
   VISUAL FEEDBACK ELEMENTS:                                                                                                                                                                      
-  - Pulsating circle indicator: A semi-transparent blue circle that pulses/breathes at coordinates before LLM-triggered actions (show this somewhere as an overlay example)                      
+  - Pulsating circle indicator: A semi-transparent cyan-blue circle (#38bdf8) that pulses/breathes at coordinates before LLM-triggered actions (show this somewhere as an overlay example)                      
   - Loading spinners: Minimal, centered spinners for both panels during initial load                                                                                                             
                                                                                                                                                                                                  
   LINK EXPIRED PAGE (separate full-page design):                                                                                                                                                 
-  - Centered content, no panels                                                                                                                                                                  
+  - Navy blue background (#0f172a), centered content, no panels                                                                                                                                                                  
   - Lock icon at top                                                                                                                                                                             
-  - Heading: "This link has expired"                                                                                                                                                             
+  - Heading: "This link has expired" (white text #e2e8f0)                                                                                                                                                             
   - Subtext explaining the link reached its usage limit                                                                                                                                          
   - Optional contact email link                                                                                                                                                                  
   - Clean, professional, sympathetic tone                                                                                                                                                        
                                                                                                                                                                                                  
   ADMIN LOGIN PAGE (separate design):                                                                                                                                                            
-  - Centered login card on subtle gradient background                                                                                                                                            
+  - Centered login card (#1e293b) on subtle navy gradient background (#0f172a to #1e293b)                                                                                                                                            
   - Password field only (single admin)                                                                                                                                                           
-  - Login button in primary blue                                                                                                                                                                 
+  - Login button in cyan-blue accent (#38bdf8), dark text                                                                                                                                                                 
   - Minimal branding at top                                                                                                                                                                      
                                                                                                                                                                                                  
   ADMIN DASHBOARD:                                                                                                                                                                               
-  - Top navigation bar with logo and logout button                                                                                                                                               
+  - Top navigation bar (#0f172a) with logo and logout button, light text                                                                                                                                               
   - Three stat cards in a row: Total Projects, Active Slugs, Current Model                                                                                                                       
   - Table showing slug usage (columns: Slug name, Used/Limit, Status with colored badges, Actions)                                                                                               
   - Quick action buttons: New Project, New Slug, Preview Portfolio                                                                                                                               
-  - Clean white cards with subtle shadows                                                                                                                                                        
+  - Clean navy cards (#1e293b) with subtle shadows, light text                                                                                                                                                        
                                                                                                                                                                                                  
-  Make it feel modern like Vercel, Linear, or Notion - minimal, professional, with excellent whitespace and typography hierarchy. Mobile responsive with stacked panels on smaller screens.      
+  Make it feel modern like Vercel, Linear, or Notion's dark mode - minimal, professional, with excellent spacing and typography hierarchy. The dark navy theme should feel sophisticated and premium. Mobile responsive with stacked panels on smaller screens.      
                           
