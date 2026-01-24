@@ -1,0 +1,68 @@
+@inherits LayoutComponentBase
+@attribute [Authorize]
+
+<AuthorizeView>
+    <Authorized>
+        <div class="flex h-screen bg-background-dark">
+            <!-- Sidebar -->
+            <aside class="w-64 bg-[#0d141c] border-r border-[#29374a] flex flex-col">
+                <!-- Branding -->
+                <div class="p-4 border-b border-[#29374a]">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-primary rounded-lg size-10 flex items-center justify-center text-white">
+                            <span class="material-symbols-outlined">auto_awesome_motion</span>
+                        </div>
+                        <span class="text-white font-semibold text-lg">CV-Interactive</span>
+                    </div>
+                </div>
+
+                <!-- Navigation -->
+                <nav class="flex-1 p-4">
+                    <ul class="space-y-1">
+                        <li>
+                            <a href="/" class="flex items-center gap-3 px-3 py-2 rounded-lg text-white bg-[#1b2734] hover:bg-[#1b2734]">
+                                <span class="material-symbols-outlined text-xl">dashboard</span>
+                                <span>Dashboard</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/change-password" class="flex items-center gap-3 px-3 py-2 rounded-lg text-[#9dadb9] hover:bg-[#1b2734] hover:text-white">
+                                <span class="material-symbols-outlined text-xl">key</span>
+                                <span>Change Password</span>
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+
+                <!-- User section -->
+                <div class="p-4 border-t border-[#29374a]">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="size-8 rounded-full bg-[#29374a] flex items-center justify-center">
+                                <span class="material-symbols-outlined text-lg text-[#9dadb9]">person</span>
+                            </div>
+                            <span class="text-[#9dadb9] text-sm">@context.User.Identity?.Name</span>
+                        </div>
+                        <a href="/logout" class="text-[#9dadb9] hover:text-white">
+                            <span class="material-symbols-outlined text-xl">logout</span>
+                        </a>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Main content -->
+            <main class="flex-1 overflow-auto">
+                @Body
+            </main>
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        <RedirectToLogin />
+    </NotAuthorized>
+</AuthorizeView>
+
+<div id="blazor-error-ui">
+    An unhandled error has occurred.
+    <a href="" class="reload">Reload</a>
+    <a class="dismiss">X</a>
+</div>

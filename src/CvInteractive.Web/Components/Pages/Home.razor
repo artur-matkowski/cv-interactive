@@ -1,15 +1,10 @@
 @page "/"
+@layout AdminLayout
+@attribute [Authorize]
 
 <PageTitle>Admin - CV-Interactive</PageTitle>
 
-<div class="flex h-screen items-center justify-center bg-background-dark">
-    <div class="text-center">
-        <div class="mb-6 flex justify-center">
-            <div class="bg-primary rounded-lg size-16 flex items-center justify-center text-white">
-                <span class="material-symbols-outlined text-3xl">auto_awesome_motion</span>
-            </div>
-        </div>
-        <h1 class="text-3xl font-bold tracking-tight text-white mb-2">Admin Panel Placeholder</h1>
-        <p class="text-[#9dadb9] text-sm">CV-Interactive Admin Console</p>
-    </div>
+<div class="p-8">
+    <h1 class="text-2xl font-bold text-white mb-2">Dashboard</h1>
+    <p class="text-[#9dadb9] text-sm">Welcome to CV-Interactive Admin Console</p>
 </div>
