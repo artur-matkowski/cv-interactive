@@ -1,0 +1,71 @@
+@page "/{Slug}"
+@using CvInteractive.Web.Services
+@inject ISlugService SlugService
+@inject ILogger<Portfolio> Logger
+@inject NavigationManager Navigation
+
+<PageTitle>CV-Interactive Portfolio</PageTitle>
+
+@if (_isLoading)
+{
+    <div class="loading-container">
+        <p>Loading...</p>
+    </div>
+}
+else if (_validationResult is { IsValid: false, IsExhausted: true })
+{
+    <SlugExpired />
+}
+else if (_validationResult is { IsValid: false })
+{
+    <div class="error-container">
+        <h1>Link Not Found</h1>
+        <p>The link you followed is invalid or no longer exists.</p>
+    </div>
+}
+else
+{
+    <div class="portfolio-container">
+        <aside class="chat-panel">
+            <div class="panel-header">
+                <h2>Chat</h2>
+            </div>
+            <div class="panel-content">
+                <p class="placeholder-text">Chat will appear here</p>
+            </div>
+            <div class="panel-footer">
+                <input type="text" placeholder="Type a message..." disabled />
+            </div>
+        </aside>
+
+        <main class="demo-panel">
+            <div class="panel-header">
+                <h2>Demo</h2>
+            </div>
+            <div class="panel-content">
+                <p class="placeholder-text">Demo will appear here</p>
+            </div>
+        </main>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string Slug { get; set; } = string.Empty;
+
+    private SlugValidationResult? _validationResult;
+    private bool _isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Logger.LogDebug("Portfolio page loading for slug: {Slug}", Slug);
+
+        _validationResult = await SlugService.ValidateAndConsumeEntryAsync(Slug);
+        _isLoading = false;
+
+        if (_validationResult.IsValid)
+        {
+            Logger.LogInformation("Visitor accessed portfolio via slug: {Slug}", Slug);
+        }
+    }
+}
