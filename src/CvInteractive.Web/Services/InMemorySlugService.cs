@@ -5,7 +5,6 @@ namespace CvInteractive.Web.Services;
 
 /// <summary>
 /// In-memory implementation of slug service for walking skeleton.
-/// Data does not persist across restarts.
 /// </summary>
 public class InMemorySlugService : ISlugService
 {
@@ -15,18 +14,20 @@ public class InMemorySlugService : ISlugService
     public InMemorySlugService(ILogger<InMemorySlugService> logger)
     {
         _logger = logger;
+        SeedDemoSlug();
+    }
 
-        // Seed a test slug for the walking skeleton
-        var testSlug = new Slug
+    private void SeedDemoSlug()
+    {
+        var demoSlug = new Slug
         {
             Value = "test-slug",
             EntryLimit = 10,
             EntriesUsed = 0,
             IsActive = true
         };
-        _slugs.TryAdd(testSlug.Value, testSlug);
-
-        _logger.LogDebug("InMemorySlugService initialized with test slug: {SlugValue}", testSlug.Value);
+        _slugs.TryAdd(demoSlug.Value, demoSlug);
+        _logger.LogInformation("Seeded demo slug: {SlugValue}", demoSlug.Value);
     }
 
     public Task<SlugValidationResult> ValidateAndConsumeEntryAsync(string slugValue)
@@ -66,10 +67,7 @@ public class InMemorySlugService : ISlugService
             ));
         }
 
-        // Consume an entry
         slug.EntriesUsed++;
-        slug.FirstOpenedAt ??= DateTime.UtcNow;
-
         _logger.LogInformation(
             "Slug validated: {SlugValue}, entries remaining: {EntriesRemaining}",
             slugValue,
@@ -82,11 +80,5 @@ public class InMemorySlugService : ISlugService
             Slug: slug,
             ErrorMessage: null
         ));
-    }
-
-    public Task<Slug?> GetSlugAsync(string slugValue)
-    {
-        _slugs.TryGetValue(slugValue, out var slug);
-        return Task.FromResult(slug);
     }
 }

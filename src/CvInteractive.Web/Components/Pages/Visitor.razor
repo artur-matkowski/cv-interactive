@@ -1,0 +1,45 @@
+@page "/{Slug}"
+@inject ISlugService SlugService
+@inject NavigationManager Navigation
+
+<PageTitle>Portfolio - CV-Interactive</PageTitle>
+
+@if (_isLoading)
+{
+    <div class="admin-page">
+        <p>Loading...</p>
+    </div>
+}
+else if (_isValid)
+{
+    <div class="two-panel">
+        <div class="panel panel-left">
+            <p class="placeholder">Chat will appear here</p>
+        </div>
+        <div class="panel panel-right">
+            <p class="placeholder">Demo will appear here</p>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string Slug { get; set; } = string.Empty;
+
+    private bool _isLoading = true;
+    private bool _isValid;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await SlugService.ValidateAndConsumeEntryAsync(Slug);
+
+        if (!result.IsValid)
+        {
+            Navigation.NavigateTo("/expired", replace: true);
+            return;
+        }
+
+        _isValid = true;
+        _isLoading = false;
+    }
+}
