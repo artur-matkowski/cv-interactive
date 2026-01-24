@@ -6,19 +6,58 @@
 
 @if (_isLoading)
 {
-    <div class="admin-page">
-        <p>Loading...</p>
+    <div class="flex h-screen items-center justify-center bg-background-dark">
+        <div class="flex items-center gap-3">
+            <div class="size-2 bg-primary rounded-full animate-bounce"></div>
+            <div class="size-2 bg-primary rounded-full animate-bounce [animation-delay:0.2s]"></div>
+            <div class="size-2 bg-primary rounded-full animate-bounce [animation-delay:0.4s]"></div>
+        </div>
     </div>
 }
 else if (_isValid)
 {
-    <div class="two-panel">
-        <div class="panel panel-left">
-            <p class="placeholder">Chat will appear here</p>
-        </div>
-        <div class="panel panel-right">
-            <p class="placeholder">Demo will appear here</p>
-        </div>
+    <div class="flex flex-col h-screen overflow-hidden bg-background-dark">
+        <!-- Top Navigation -->
+        <header class="flex items-center justify-between whitespace-nowrap border-b border-solid border-[#283239] px-10 py-3 bg-background-dark z-10">
+            <div class="flex items-center gap-4 text-white">
+                <div class="size-6 text-primary">
+                    <svg fill="none" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M4 42.4379C4 42.4379 14.0962 36.0744 24 41.1692C35.0664 46.8624 44 42.2078 44 42.2078L44 7.01134C44 7.01134 35.068 11.6577 24.0031 5.96913C14.0971 0.876274 4 7.27094 4 7.27094L4 42.4379Z" fill="currentColor"></path>
+                    </svg>
+                </div>
+                <h2 class="text-white text-lg font-bold leading-tight tracking-[-0.015em]">CV-Interactive</h2>
+            </div>
+        </header>
+
+        <!-- Main Layout Split -->
+        <main class="flex flex-1 overflow-hidden">
+            <!-- Left Panel: AI Chat (40%) -->
+            <aside class="w-[40%] flex flex-col border-r border-[#283239] bg-[#111518]">
+                <div class="flex-1 flex items-center justify-center">
+                    <p class="text-[#9dadb9] text-sm italic">Chat will appear here</p>
+                </div>
+            </aside>
+
+            <!-- Right Panel: Demo (60%) -->
+            <section class="w-[60%] flex flex-col bg-background-dark">
+                <div class="flex-1 flex items-center justify-center">
+                    <p class="text-[#9dadb9] text-sm italic">Demo will appear here</p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="h-8 border-t border-[#283239] bg-[#111518] px-4 flex items-center justify-between text-[10px] text-[#9dadb9] uppercase tracking-widest font-bold">
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-1.5">
+                    <span class="size-2 rounded-full bg-green-500"></span>
+                    <span>Online</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <span>Visitor: @Slug</span>
+            </div>
+        </footer>
     </div>
 }
 

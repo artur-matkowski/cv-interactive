@@ -1,26 +1,49 @@
 <!DOCTYPE html>
-<html lang="en">
+<html class="dark" lang="en">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <title>CV-Interactive</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#1392ec",
+                        "background-light": "#f6f7f8",
+                        "background-dark": "#101a22",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "system-ui", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: system-ui, sans-serif; background: #f5f5f5; }
-        .two-panel { display: flex; height: 100vh; }
-        .panel { flex: 1; padding: 2rem; display: flex; align-items: center; justify-content: center; }
-        .panel-left { background: #e0e0e0; border-right: 1px solid #ccc; }
-        .panel-right { background: #f0f0f0; }
-        .placeholder { color: #666; font-size: 1.2rem; }
-        .admin-page, .expired-page { display: flex; align-items: center; justify-content: center; height: 100vh; }
-        h1 { color: #333; }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
     </style>
     <HeadOutlet />
 </head>
 
-<body>
+<body class="bg-background-dark text-white font-display">
     <Routes />
     <script src="_framework/blazor.web.js"></script>
 </body>

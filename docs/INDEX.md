@@ -36,6 +36,7 @@ Default URLs:
 
 ## Standards
 
+- [Design](standards/design.md) — Design system, colors, typography, page mapping
 - [Logging](standards/logging.md) — Log levels and structured format
 
 ## Project Structure
