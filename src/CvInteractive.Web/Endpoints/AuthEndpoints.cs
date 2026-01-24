@@ -10,20 +10,40 @@ public static class AuthEndpoints
     public static void MapAuthEndpoints(this WebApplication app)
     {
         app.MapPost("/api/auth/login", async (
-            LoginRequest request,
-            IAuthService authService,
-            HttpContext httpContext) =>
+            HttpContext httpContext,
+            IAuthService authService) =>
         {
-            if (string.IsNullOrWhiteSpace(request.Password))
+            string? password = null;
+
+            // Accept both JSON and form data
+            if (httpContext.Request.HasJsonContentType())
             {
-                return Results.BadRequest(new { error = "Password is required" });
+                try
+                {
+                    var request = await httpContext.Request.ReadFromJsonAsync<LoginRequest>();
+                    password = request?.Password;
+                }
+                catch
+                {
+                    return Results.Redirect("/login?error=1");
+                }
+            }
+            else if (httpContext.Request.HasFormContentType)
+            {
+                var form = await httpContext.Request.ReadFormAsync();
+                password = form["password"].FirstOrDefault();
+            }
+
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                return Results.Redirect("/login?error=1");
             }
 
             // Single admin user - username is always "admin"
-            var user = await authService.ValidateCredentialsAsync("admin", request.Password);
+            var user = await authService.ValidateCredentialsAsync("admin", password);
             if (user == null)
             {
-                return Results.Unauthorized();
+                return Results.Redirect("/login?error=1");
             }
 
             var claims = new List<Claim>
@@ -37,7 +57,7 @@ public static class AuthEndpoints
 
             await httpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
 
-            return Results.Ok(new { success = true });
+            return Results.Redirect("/");
         });
 
         app.MapPost("/api/auth/logout", async (HttpContext httpContext) =>

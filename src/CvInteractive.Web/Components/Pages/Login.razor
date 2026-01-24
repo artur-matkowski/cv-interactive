@@ -4,6 +4,11 @@
 @inject IHttpContextAccessor HttpContextAccessor
 
 <PageTitle>Login - CV-Interactive</PageTitle>
+<HeadContent>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+</HeadContent>
 
 <div class="flex h-screen items-center justify-center bg-background-dark">
     <div class="w-full max-w-sm">
@@ -18,12 +23,12 @@
         <h1 class="text-2xl font-bold text-center text-white mb-2">Welcome back</h1>
         <p class="text-[#9dadb9] text-center text-sm mb-8">Sign in to CV-Interactive Admin</p>
 
-        <!-- Login form -->
-        <form id="loginForm" method="post" action="/api/auth/login" class="space-y-4">
-            @if (!string.IsNullOrEmpty(_errorMessage))
+        <!-- Login form - plain HTML form POST -->
+        <form method="post" action="/api/auth/login" class="space-y-4">
+            @if (_showError)
             {
                 <div class="bg-red-500/10 border border-red-500/20 rounded-lg p-3">
-                    <p class="text-red-400 text-sm">@_errorMessage</p>
+                    <p class="text-red-400 text-sm">Invalid password</p>
                 </div>
             }
 
@@ -49,41 +54,15 @@
     </div>
 </div>
 
-<script>
-    document.getElementById('loginForm').addEventListener('submit', async function(e) {
-        e.preventDefault();
-
-        const password = document.getElementById('password').value;
-
-        try {
-            const response = await fetch('/api/auth/login', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ password })
-            });
-
-            if (response.ok) {
-                window.location.href = '/';
-            } else {
-                window.location.href = '/login?error=1';
-            }
-        } catch (error) {
-            window.location.href = '/login?error=1';
-        }
-    });
-</script>
-
 @code {
-    private string? _errorMessage;
+    private bool _showError;
 
     protected override void OnInitialized()
     {
         var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
-        if (Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).TryGetValue("error", out var _))
+        if (Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query).TryGetValue("error", out _))
         {
-            _errorMessage = "Invalid password";
+            _showError = true;
         }
 
         // Redirect if already authenticated
