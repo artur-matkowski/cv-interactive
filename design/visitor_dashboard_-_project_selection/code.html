@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Visitor Dashboard - Project Selection</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#1392ec",
+                        "background-light": "#f6f7f8",
+                        "background-dark": "#101a22",
+                    },
+                    fontFamily: {
+                        "display": ["Inter"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #283239;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark text-white font-display">
+<div class="flex flex-col h-screen overflow-hidden">
+<!-- Top Navigation -->
+<header class="flex items-center justify-between whitespace-nowrap border-b border-solid border-[#283239] px-10 py-3 bg-background-light dark:bg-background-dark z-10">
+<div class="flex items-center gap-4 text-white">
+<div class="size-6 text-primary">
+<svg fill="none" viewbox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+<path d="M4 42.4379C4 42.4379 14.0962 36.0744 24 41.1692C35.0664 46.8624 44 42.2078 44 42.2078L44 7.01134C44 7.01134 35.068 11.6577 24.0031 5.96913C14.0971 0.876274 4 7.27094 4 7.27094L4 42.4379Z" fill="currentColor"></path>
+</svg>
+</div>
+<h2 class="text-white text-lg font-bold leading-tight tracking-[-0.015em] dark:text-white text-slate-900">CV-Interactive</h2>
+</div>
+<div class="flex flex-1 justify-end gap-8">
+<div class="flex items-center gap-9">
+<a class="dark:text-white text-slate-700 text-sm font-medium leading-normal hover:text-primary transition-colors" href="#">Resume</a>
+<a class="dark:text-white text-slate-700 text-sm font-medium leading-normal hover:text-primary transition-colors" href="#">Contact</a>
+</div>
+<button class="flex min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-lg h-10 px-4 bg-primary text-white text-sm font-bold leading-normal tracking-[0.015em] hover:bg-primary/90 transition-all">
+<span>Hire Me</span>
+</button>
+</div>
+</header>
+<!-- Main Layout Split -->
+<main class="flex flex-1 overflow-hidden">
+<!-- Left Panel: AI Chat (40%) -->
+<aside class="w-[40%] flex flex-col border-r border-[#283239] bg-[#111518]">
+<!-- Breadcrumbs inside chat for context -->
+<div class="flex flex-wrap gap-2 p-6 pb-2">
+<a class="text-[#9dadb9] text-sm font-medium leading-normal hover:text-white transition-colors" href="#">Home</a>
+<span class="text-[#9dadb9] text-sm font-medium leading-normal">/</span>
+<span class="text-white text-sm font-medium leading-normal">Projects</span>
+</div>
+<!-- Chat History Area -->
+<div class="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+<div class="flex items-end gap-3">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 shrink-0 border-2 border-primary/20" data-alt="AI assistant profile avatar with robotic circuit patterns" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDBGi5ApAuvj0tRnR2d56Ocb51aR-6S867SvBQG72IsF-Puv_92AGDMlvzqT3bv-_mWLO3f7rpGsIF-I6015CwXlZ_mqIJRoIoM6Ix4VZaM95MO0DmAmTI2qYb5ULmEwoFPfqIQcHvdJcmsgcMn0wU7WryDwK_Wp7VCFuS63bKMQ6XC7zXR2Fgph_KakEKNlZzslENfZ0ZYXR6ls5je989bd2v2zC5SUeFDnXHGvr73KP_JxkDP_eL7fDq0hSyr5V-ND2l5ehgohCHM");'></div>
+<div class="flex flex-1 flex-col gap-1 items-start">
+<p class="text-[#9dadb9] text-[12px] font-medium ml-1">CV-AI Assistant</p>
+<div class="text-sm font-normal leading-relaxed flex max-w-[85%] rounded-xl px-4 py-3 bg-[#283239] text-white shadow-sm border border-white/5">
+                                Hello! I'm the CV-Interactive AI assistant. I can help you navigate through these projects or answer questions about specific technical skills. What would you like to explore first?
+                            </div>
+</div>
+</div>
+<!-- Streaming Message Simulation Placeholder -->
+<div class="flex items-end gap-3 opacity-60">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 shrink-0 border-2 border-primary/20" data-alt="AI assistant profile avatar" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCPeOhrgbSXLS5YMAtw75qnUuO3y7Td97_FRcCAoKGMoo_tjnv0w7cZPCTMMcmUoRdmBV44GzQGSxeomL8dYJrBscgytQ2lHxqc_qEyIMQKHIs2lVE4NRCsK-DYAQpkoFvm74gYQMhfbWt1MF7Qxb70nAp3R90inqSrPe8aHUKgYD2UtwPenzItQMq6mHTZyojtOA3oXjsXWYhsEz1QllLOKWPLGQW4Fl_rbZ-q9CAeevH7MX1TZU4hrGh4tzUlPHdN9_K3BJGOK3_p");'></div>
+<div class="flex flex-1 flex-col gap-1 items-start">
+<div class="flex gap-1 items-center px-4 py-3 bg-[#283239] rounded-xl">
+<span class="size-1.5 bg-[#9dadb9] rounded-full animate-bounce"></span>
+<span class="size-1.5 bg-[#9dadb9] rounded-full animate-bounce [animation-delay:0.2s]"></span>
+<span class="size-1.5 bg-[#9dadb9] rounded-full animate-bounce [animation-delay:0.4s]"></span>
+</div>
+</div>
+</div>
+</div>
+<!-- Chat Composer -->
+<div class="p-4 border-t border-[#283239] bg-[#111518]">
+<div class="flex items-center gap-3 @container">
+<label class="flex flex-col min-w-40 h-12 flex-1">
+<div class="flex w-full flex-1 items-stretch rounded-xl h-full border border-white/10 focus-within:border-primary/50 transition-all overflow-hidden bg-[#283239]">
+<input class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden text-white focus:outline-0 focus:ring-0 border-none bg-transparent h-full placeholder:text-[#9dadb9] px-4 text-sm font-normal leading-normal" placeholder="Ask about my experience..." value=""/>
+<div class="flex items-center justify-center pr-2 gap-2">
+<button class="flex items-center justify-center p-2 text-[#9dadb9] hover:text-white transition-colors">
+<span class="material-symbols-outlined text-[20px]">mic</span>
+</button>
+<button class="flex items-center justify-center p-2 text-[#9dadb9] hover:text-white transition-colors">
+<span class="material-symbols-outlined text-[20px]">attach_file</span>
+</button>
+<button class="min-w-[70px] cursor-pointer items-center justify-center overflow-hidden rounded-lg h-8 px-4 bg-primary text-white text-xs font-bold leading-normal hover:bg-primary/90 transition-all">
+<span>Send</span>
+</button>
+</div>
+</div>
+</label>
+</div>
+</div>
+</aside>
+<!-- Right Panel: Project Selection (60%) -->
+<section class="w-[60%] flex flex-col bg-background-dark overflow-y-auto custom-scrollbar">
+<!-- Search and Filters -->
+<div class="p-6 flex items-center justify-between sticky top-0 bg-background-dark/80 backdrop-blur-md z-10">
+<div>
+<h1 class="text-2xl font-bold text-white mb-1">Project Portfolio</h1>
+<p class="text-[#9dadb9] text-sm">Select a project to view details or start a live demo.</p>
+</div>
+<div class="flex items-center gap-3">
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#9dadb9] text-[18px]">search</span>
+<input class="bg-[#1c262e] border border-[#283239] rounded-lg pl-10 pr-4 py-2 text-sm text-white focus:ring-1 focus:ring-primary focus:outline-none w-48 transition-all" placeholder="Filter projects..." type="text"/>
+</div>
+</div>
+</div>
+<!-- Projects Grid -->
+<div class="px-6 pb-12 grid grid-cols-1 md:grid-cols-2 gap-6">
+<!-- Project Card 1 (Demo) -->
+<div class="group relative flex flex-col rounded-xl overflow-hidden bg-[#1c262e] border border-[#283239] hover:border-primary/50 hover:shadow-[0_0_20px_rgba(19,146,236,0.15)] transition-all cursor-pointer">
+<div class="aspect-video w-full bg-[#283239] overflow-hidden">
+<div class="w-full h-full bg-cover bg-center group-hover:scale-105 transition-transform duration-500" data-alt="Screenshot of a sleek fintech dashboard UI" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBEWKdDN5ChAcv5n4XfJkG1ozrmtElbwXyWuK2OI2ofaOpBTYFU1X2VXAQYdQaFpyZYIXoyt0ZFoIK6FgEx4RyW3LOsrSZvJkV6OVwPYD9DhVYmAj7AcOFohzsTXsZVIUkK8A0gkvEMOKu9ZNDt4-RNN9bZ8IBX3sH9t7P2fmBPPuYh22lY7mAe6WcJ_QXg05crBTFEDq9q2mxdz6J9eWCQJiC_ClOKopctN7P_ZT40nmbBsgwKmAP6sEj_6aEocAsksEKlfIAKlwHw");'></div>
+</div>
+<div class="p-4 flex flex-col gap-2">
+<div class="flex justify-between items-start">
+<h3 class="text-white font-semibold text-base group-hover:text-primary transition-colors">FinTech Dashboard</h3>
+<span class="bg-primary/20 text-primary text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">Demo Ready</span>
+</div>
+<p class="text-[#9dadb9] text-xs line-clamp-2">A comprehensive financial analytics suite with real-time data visualization and automated reporting.</p>
+<div class="flex gap-2 mt-2">
+<span class="text-[10px] px-2 py-1 rounded bg-background-dark text-[#9dadb9]">React</span>
+<span class="text-[10px] px-2 py-1 rounded bg-background-dark text-[#9dadb9]">TypeScript</span>
+<span class="text-[10px] px-2 py-1 rounded bg-background-dark text-[#9dadb9]">D3.js</span>
+</div>
+</div>
+</div>
+<!-- Project Card 2 (Doc-only) -->
+<div class="group relative flex flex-col rounded-xl overflow-hidden bg-[#1c262e] border border-[#283239] hover:border-[#4a5568] transition-all cursor-pointer">
+<div class="aspect-video w-full bg-[#283239] overflow-hidden grayscale group-hover:grayscale-0 transition-all duration-500">
+<div class="w-full h-full bg-cover bg-center" data-alt="Abstract visualization of machine learning data flows" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDQhZdvM8POAYanLHxKahQxtPPLERez0xfbERRDYBJ18nZelHH58mujNmQqmkH6auccuDOYf_jYW57H7wgWJduS2O84gIWewfC1qrpyz4gyXKrH4YM4Tp0K2Jw9cUvymNd5yhtIyHS9UUYa67K1u4v7GnUkAst9e8iHMQDW6lyPXlNBmImbeqdIAXPwZ7oJha_QqaBibT7BqEvFvMarZ51B6cur4WioDh16CZZjMY7e3xYD7pOdq3O6K43PEEHTQeX3X6J4A6V1MW7M");'></div>
+</div>
+<div class="p-4 flex flex-col gap-2">
+<div class="flex justify-between items-start">
+<h3 class="text-white font-semibold text-base">ML Data Pipeline</h3>
+<span class="bg-[#283239] text-[#9dadb9] text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">Doc-only</span>
+</div>
+<p class="text-[#9dadb9] text-xs line-clamp-2">Highly scalable backend architecture for processing multi-terabyte data streams for AI training.</p>
+<div class="flex gap-2 mt-2">
+<span class="text-[10px] px-2 py-1 rounded bg-background-dark text-[#9dadb9]">Python</span>
+<span class="text-[10px] px-2 py-1 rounded bg-background-dark text-[#9dadb9]">Kafka</span>
+<span class="text-[10px] px-2 py-1 rounded bg-background-dark text-[#9dadb9]">AWS</span>
+</div>
+</div>
+</div>
+<!-- Project Card 3 (Demo) -->
+<div class="group relative flex flex-col rounded-xl overflow-hidden bg-[#1c262e] border border-[#283239] hover:border-primary/50 hover:shadow-[0_0_20px_rgba(19,146,236,0.15)] transition-all cursor-pointer">
+<div class="aspect-video w-full bg-[#283239] overflow-hidden">
+<div class="w-full h-full bg-cover bg-center group-hover:scale-105 transition-transform duration-500" data-alt="E-commerce storefront with modern product cards" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDaddZZsD28ET43bb0GIf33UUhdiNXOgfcea5iHd4XhSkUDW9ZEsF4MK6wUw5ALYS5rTJv27q2k2crSDABZrnxZSmQICtV6fNlED3MTG9FXbAB8_agDhVUmy8olO98iY4hfsRPR6LGY-tIa5Locb9qVY6IFfXN5vd22epc7eCqibQv2Q5xab4wlZQfPLhj2o6gu4LJn-XnxswnfQm-3pkfjOkKDYX1JZfrh7Qw5-EKVr2MI0wyTtSAsuvT0VLEGtGqgtwFaL3MN8EZH");'></div>
+</div>
+<div class="p-4 flex flex-col gap-2">
+<div class="flex justify-between items-start">
+<h3 class="text-white font-semibold text-base group-hover:text-primary transition-colors">E-commerce Engine</h3>
+<span class="bg-primary/20 text-primary text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">Demo Ready</span>
+</div>
+<p class="text-[#9dadb9] text-xs line-clamp-2">Custom-built headless commerce solution optimized for sub-second page loads and mobile conversions.</p>
+<div class="flex gap-2 mt-2">
+<span class="text-[10px] px-2 py-1 rounded bg-background-dark text-[#9dadb9]">Next.js</span>
+<span class="text-[10px] px-2 py-1 rounded bg-background-dark text-[#9dadb9]">GraphQL</span>
+<span class="text-[10px] px-2 py-1 rounded bg-background-dark text-[#9dadb9]">Tailwind</span>
+</div>
+</div>
+</div>
+<!-- Project Card 4 (Doc-only) -->
+<div class="group relative flex flex-col rounded-xl overflow-hidden bg-[#1c262e] border border-[#283239] hover:border-[#4a5568] transition-all cursor-pointer">
+<div class="aspect-video w-full bg-[#283239] overflow-hidden grayscale group-hover:grayscale-0 transition-all duration-500">
+<div class="w-full h-full bg-cover bg-center" data-alt="Network security diagram illustrating encrypted tunnels" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAMkXf_c5lsOqJHqdnrSsDG_wNbKrQZZTS25udld9165-Ce4OgAM0sYxsN_gS9Dk5h3s94xYcO8Qa3q6MDoH5nuW0-888wtLH4QKdZ7nsIRv2-O7EI6te9wnb9ZaWhOSYXuNtLt_BgKtDU5ETUJJ6BHmP0vpPl3kDlZFcAMusWOKw6jnLdSoEfkcU7ayz0QM8qQKBGW4rH8qshXkvfcLGXzf8K0I9z03FgPGRJ7mR4Cmp6muOCkiB7o79o0vO-7SqcKROPoZGdrLpNZ");'></div>
+</div>
+<div class="p-4 flex flex-col gap-2">
+<div class="flex justify-between items-start">
+<h3 class="text-white font-semibold text-base">Security Protocol V2</h3>
+<span class="bg-[#283239] text-[#9dadb9] text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">Doc-only</span>
+</div>
+<p class="text-[#9dadb9] text-xs line-clamp-2">Security-first documentation and implementation guide for zero-trust network architectures.</p>
+<div class="flex gap-2 mt-2">
+<span class="text-[10px] px-2 py-1 rounded bg-background-dark text-[#9dadb9]">Rust</span>
+<span class="text-[10px] px-2 py-1 rounded bg-background-dark text-[#9dadb9]">WASM</span>
+<span class="text-[10px] px-2 py-1 rounded bg-background-dark text-[#9dadb9]">Docker</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Global Status Bar Footer -->
+<footer class="h-8 border-t border-[#283239] bg-[#111518] px-4 flex items-center justify-between text-[10px] text-[#9dadb9] uppercase tracking-widest font-bold">
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-1.5">
+<span class="size-2 rounded-full bg-green-500"></span>
+<span>AI Engine Online</span>
+</div>
+<div class="h-3 w-[1px] bg-[#283239]"></div>
+<span>v2.4.0-production</span>
+</div>
+<div class="flex items-center gap-4">
+<span>Visitor Session ID: CV-9921</span>
+<span class="material-symbols-outlined text-[14px]">notifications_none</span>
+</div>
+</footer>
+</div>
+</body></html>

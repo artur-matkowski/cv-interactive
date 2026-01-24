@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Project Demo Interactive View</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#1392ec",
+                        "background-light": "#f6f7f8",
+                        "background-dark": "#101a22",
+                    },
+                    fontFamily: {
+                        "display": ["Inter"]
+                    },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .pulsate-indicator {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background-color: rgba(19, 146, 236, 0.4);
+            border-radius: 50%;
+            border: 2px solid #1392ec;
+            pointer-events: none;
+            z-index: 50;
+        }
+        @keyframes pulsate {
+            0% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.5); opacity: 0.3; }
+            100% { transform: scale(1); opacity: 0.8; }
+        }
+        .animate-pulsate {
+            animation: pulsate 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-white min-h-screen flex flex-col overflow-hidden">
+<!-- Top Navigation Bar -->
+<header class="flex items-center justify-between whitespace-nowrap border-b border-solid border-[#283239] px-6 py-3 bg-background-light dark:bg-background-dark">
+<div class="flex items-center gap-4 text-white">
+<div class="size-6 text-primary">
+<svg fill="none" viewbox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+<path d="M4 42.4379C4 42.4379 14.0962 36.0744 24 41.1692C35.0664 46.8624 44 42.2078 44 42.2078L44 7.01134C44 7.01134 35.068 11.6577 24.0031 5.96913C14.0971 0.876274 4 7.27094 4 7.27094L4 42.4379Z" fill="currentColor"></path>
+</svg>
+</div>
+<h2 class="text-white text-lg font-bold leading-tight tracking-[-0.015em]">CV-Interactive</h2>
+</div>
+<div class="flex flex-1 justify-end gap-8">
+<div class="flex items-center gap-9">
+<a class="text-slate-400 hover:text-white text-sm font-medium leading-normal transition-colors" href="#">Portfolio</a>
+<a class="text-white text-sm font-medium leading-normal" href="#">Demos</a>
+<a class="text-slate-400 hover:text-white text-sm font-medium leading-normal transition-colors" href="#">About</a>
+</div>
+<div class="flex gap-2">
+<button class="flex items-center justify-center rounded-lg h-10 w-10 bg-[#283239] text-white hover:bg-slate-700 transition-colors">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<button class="flex items-center justify-center rounded-lg h-10 w-10 bg-primary text-white hover:bg-primary/80 transition-colors">
+<span class="material-symbols-outlined">account_circle</span>
+</button>
+</div>
+</div>
+</header>
+<div class="flex flex-1 overflow-hidden">
+<!-- Minimized Side Navigation -->
+<aside class="w-16 flex flex-col items-center py-6 gap-6 border-r border-[#283239] bg-background-light dark:bg-background-dark">
+<div class="p-2 rounded-lg text-slate-400 hover:text-white cursor-pointer transition-colors">
+<span class="material-symbols-outlined">home</span>
+</div>
+<div class="p-2 rounded-lg bg-primary/20 text-primary cursor-pointer transition-colors">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">folder</span>
+</div>
+<div class="p-2 rounded-lg text-slate-400 hover:text-white cursor-pointer transition-colors">
+<span class="material-symbols-outlined">analytics</span>
+</div>
+<div class="p-2 rounded-lg text-slate-400 hover:text-white cursor-pointer transition-colors">
+<span class="material-symbols-outlined">history</span>
+</div>
+<div class="mt-auto p-2 rounded-lg text-slate-400 hover:text-white cursor-pointer transition-colors">
+<span class="material-symbols-outlined">help</span>
+</div>
+</aside>
+<!-- Main Content Area: Two Panel Layout -->
+<main class="flex-1 flex flex-col overflow-hidden">
+<!-- Breadcrumbs / Top Bar -->
+<div class="flex items-center justify-between px-6 py-2 bg-[#1a252e] border-b border-[#283239]">
+<div class="flex items-center gap-2">
+<span class="text-slate-400 text-sm">Projects</span>
+<span class="text-slate-600">/</span>
+<span class="text-white text-sm font-medium">Fintech Dashboard Demo</span>
+<span class="ml-4 px-2 py-0.5 rounded bg-primary/10 text-primary text-[10px] uppercase font-bold tracking-wider">Step 2: Analytics</span>
+</div>
+<div class="flex gap-2">
+<button class="text-slate-400 hover:text-white px-3 py-1 text-xs font-medium">Reset Demo</button>
+</div>
+</div>
+<div class="flex-1 flex overflow-hidden">
+<!-- Left Panel: AI Chat Narration -->
+<section class="w-[380px] flex flex-col border-r border-[#283239] bg-[#141d26]">
+<div class="p-4 border-b border-[#283239]">
+<h3 class="text-white text-sm font-bold uppercase tracking-widest flex items-center gap-2">
+<span class="size-2 rounded-full bg-primary animate-pulse"></span>
+                            AI Guide
+                        </h3>
+</div>
+<div class="flex-1 overflow-y-auto p-4 space-y-6">
+<!-- AI Message -->
+<div class="flex items-start gap-3">
+<div class="bg-primary/20 text-primary aspect-square rounded-full w-8 shrink-0 flex items-center justify-center">
+<span class="material-symbols-outlined text-sm">smart_toy</span>
+</div>
+<div class="flex flex-1 flex-col gap-1 items-start">
+<p class="text-slate-400 text-[11px] font-medium uppercase tracking-tight">AI Assistant</p>
+<div class="text-sm font-normal leading-relaxed rounded-lg px-4 py-3 bg-[#283239] text-white border border-[#374151]">
+                                    Hello! I'm guiding you through the Fintech Dashboard. In this section, I've implemented a real-time data visualization. 
+                                    <br/><br/>
+                                    Watch as I click the <span class="text-primary font-bold">'Filter'</span> button to refine the results for the Q3 Revenue report.
+                                </div>
+</div>
+</div>
+<!-- User Interaction Suggestion -->
+<div class="flex items-end flex-col gap-2">
+<div class="text-xs text-slate-500 italic">Suggested Question</div>
+<button class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-full px-4 py-2 transition-colors">
+                                "How did you build the chart component?"
+                            </button>
+</div>
+</div>
+<!-- Chat Input -->
+<div class="p-4 bg-[#1a252e] border-t border-[#283239]">
+<div class="relative flex items-center">
+<input class="w-full bg-[#0b1218] border border-[#283239] rounded-lg py-2 pl-4 pr-10 text-sm focus:ring-1 focus:ring-primary focus:border-primary outline-none text-slate-200" placeholder="Ask about this feature..." type="text"/>
+<button class="absolute right-2 text-primary hover:text-white transition-colors">
+<span class="material-symbols-outlined">send</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Right Panel: Interactive Demo Canvas -->
+<section class="flex-1 bg-background-dark p-8 relative overflow-hidden flex flex-col items-center justify-center">
+<!-- The "Embedded" Demo Wrapper -->
+<div class="w-full h-full max-w-5xl bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col text-slate-900 relative">
+<!-- Browser-like Top Bar -->
+<div class="bg-slate-100 border-b border-slate-200 px-4 py-2 flex items-center gap-4">
+<div class="flex gap-1.5">
+<div class="size-3 rounded-full bg-red-400"></div>
+<div class="size-3 rounded-full bg-amber-400"></div>
+<div class="size-3 rounded-full bg-emerald-400"></div>
+</div>
+<div class="flex-1 bg-white border border-slate-300 rounded text-[10px] py-1 px-3 text-slate-400 flex items-center gap-2">
+<span class="material-symbols-outlined text-xs">lock</span>
+                                https://demo-project.cv-interactive.io/dashboard
+                            </div>
+</div>
+<!-- Demo Project Content -->
+<div class="flex-1 flex flex-col bg-slate-50 overflow-auto">
+<!-- Dashboard Header -->
+<div class="p-6 flex justify-between items-center bg-white border-b border-slate-200">
+<div>
+<h4 class="text-xl font-bold text-slate-800">Q3 Revenue Analytics</h4>
+<p class="text-sm text-slate-500">Real-time performance metrics</p>
+</div>
+<div class="flex gap-3 relative">
+<!-- Action Button with Pulsating Indicator -->
+<button class="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition-colors">
+<span class="material-symbols-outlined text-sm">filter_list</span>
+                                        Filter View
+                                    </button>
+<!-- LLM Action Indicator (The Pulsating Circle) -->
+<div class="absolute -top-2 -right-2 pulsate-indicator animate-pulsate"></div>
+<button class="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 transition-colors">
+<span class="material-symbols-outlined text-sm">download</span>
+                                        Export
+                                    </button>
+</div>
+</div>
+<!-- Dashboard Grid Mockup -->
+<div class="p-6 grid grid-cols-3 gap-6">
+<div class="col-span-2 bg-white p-6 rounded-xl border border-slate-200 shadow-sm h-64 flex flex-col">
+<div class="flex justify-between items-center mb-6">
+<span class="text-sm font-bold text-slate-700">Revenue Growth</span>
+<span class="text-xs text-emerald-600 font-bold bg-emerald-50 px-2 py-1 rounded">+12.4%</span>
+</div>
+<!-- Placeholder for Chart -->
+<div class="flex-1 w-full bg-slate-50 rounded-lg relative overflow-hidden">
+<div class="absolute inset-0 flex items-end px-4 gap-2">
+<div class="w-full bg-slate-200 rounded-t h-[40%]" style="height: 40%;"></div>
+<div class="w-full bg-slate-200 rounded-t h-[60%]" style="height: 60%;"></div>
+<div class="w-full bg-primary rounded-t h-[85%]" style="height: 85%;"></div>
+<div class="w-full bg-slate-200 rounded-t h-[50%]" style="height: 50%;"></div>
+<div class="w-full bg-slate-200 rounded-t h-[70%]" style="height: 70%;"></div>
+<div class="w-full bg-slate-200 rounded-t h-[45%]" style="height: 45%;"></div>
+<div class="w-full bg-slate-200 rounded-t h-[90%]" style="height: 90%;"></div>
+</div>
+</div>
+</div>
+<div class="col-span-1 space-y-4">
+<div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+<p class="text-xs text-slate-500 uppercase font-bold tracking-wider">Total Active Users</p>
+<p class="text-2xl font-bold text-slate-800">14,282</p>
+</div>
+<div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+<p class="text-xs text-slate-500 uppercase font-bold tracking-wider">Churn Rate</p>
+<p class="text-2xl font-bold text-slate-800">2.4%</p>
+</div>
+<div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+<p class="text-xs text-slate-500 uppercase font-bold tracking-wider">Avg. Session</p>
+<p class="text-2xl font-bold text-slate-800">4m 32s</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Label for the Interactive Area -->
+<div class="absolute bottom-4 right-8 text-slate-500 text-[10px] flex items-center gap-2 bg-background-dark/80 px-3 py-1 rounded-full backdrop-blur-sm border border-slate-800">
+<span class="material-symbols-outlined text-[12px] text-primary">info</span>
+                        This is an active HTML mockup. Interactions are simulated by the AI.
+                    </div>
+</section>
+</div>
+</main>
+</div>
+</body></html>

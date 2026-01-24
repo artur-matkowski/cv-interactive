@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Admin Project Management | CV-Interactive</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#1392ec",
+                        "background-light": "#f6f7f8",
+                        "background-dark": "#0f172a",
+                    },
+                    fontFamily: {
+                        "display": ["Inter"]
+                    },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+        .side-panel-open { overflow: hidden; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-display">
+<!-- Top Navigation Bar -->
+<header class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-8 py-3 sticky top-0 z-40">
+<div class="flex items-center gap-8">
+<div class="flex items-center gap-3">
+<div class="text-primary">
+<svg class="size-8" fill="none" viewbox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+<path clip-rule="evenodd" d="M47.2426 24L24 47.2426L0.757355 24L24 0.757355L47.2426 24ZM12.2426 21H35.7574L24 9.24264L12.2426 21Z" fill="currentColor" fill-rule="evenodd"></path>
+</svg>
+</div>
+<h2 class="text-lg font-bold leading-tight tracking-tight">CV-Interactive Admin</h2>
+</div>
+<nav class="hidden md:flex items-center gap-6">
+<a class="text-slate-500 dark:text-slate-400 hover:text-primary dark:hover:text-primary text-sm font-medium transition-colors" href="#">Dashboard</a>
+<a class="text-primary text-sm font-semibold border-b-2 border-primary pb-1" href="#">Projects</a>
+<a class="text-slate-500 dark:text-slate-400 hover:text-primary dark:hover:text-primary text-sm font-medium transition-colors" href="#">Analytics</a>
+<a class="text-slate-500 dark:text-slate-400 hover:text-primary dark:hover:text-primary text-sm font-medium transition-colors" href="#">Settings</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<div class="relative group hidden lg:block">
+<span class="material-symbols-outlined absolute left-3 top-2.5 text-slate-400 text-lg">search</span>
+<input class="bg-slate-100 dark:bg-slate-800 border-none rounded-lg pl-10 pr-4 py-2 text-sm w-64 focus:ring-2 focus:ring-primary outline-none transition-all" placeholder="Search projects..." type="text"/>
+</div>
+<button class="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all">
+<span class="material-symbols-outlined text-sm">add</span>
+                New Project
+            </button>
+<div class="h-10 w-10 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden border border-slate-300 dark:border-slate-600">
+<div class="w-full h-full bg-cover bg-center" data-alt="User profile avatar circle" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDiBTJ2HKDLoT2RF7T0ZAXPW5lEO-hmStjubHqcETtMYifklsgZPyi7DthCvLlvEJnnWShHtAussHsmwBGQS-F_FS5zFobfsrr4d_I0gnV4MzSmDqHgSh1gLyiIkxik9E40U94PzBMYBFtEY9eG46hLdX3j3F_tr0KE_yUNw54iCi0C4R6PMd14dvqx1Cz56r8ol0J-Rr4ane-o0GxKH3nGykPPW0ogHauIB2ZXdljyYrLeM_b3lCjVXsxvG2NQu1PhAmYXZKWLt8Wd");'></div>
+</div>
+</div>
+</header>
+<div class="flex flex-1 overflow-hidden">
+<!-- Sidebar Navigation -->
+<aside class="w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-col hidden xl:flex">
+<div class="p-6 flex flex-col gap-6">
+<div class="flex flex-col gap-1">
+<p class="text-xs font-bold text-slate-400 uppercase tracking-wider px-3">Main Menu</p>
+<a class="flex items-center gap-3 px-3 py-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="text-sm font-medium">Overview</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 bg-primary/10 text-primary rounded-lg" href="#">
+<span class="material-symbols-outlined">folder_open</span>
+<span class="text-sm font-semibold">Project Management</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors" href="#">
+<span class="material-symbols-outlined">cloud_upload</span>
+<span class="text-sm font-medium">Asset Library</span>
+</a>
+</div>
+<div class="flex flex-col gap-1">
+<p class="text-xs font-bold text-slate-400 uppercase tracking-wider px-3">System</p>
+<a class="flex items-center gap-3 px-3 py-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors" href="#">
+<span class="material-symbols-outlined">analytics</span>
+<span class="text-sm font-medium">Audit Logs</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="text-sm font-medium">Configuration</span>
+</a>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 overflow-y-auto custom-scrollbar p-8">
+<div class="max-w-6xl mx-auto space-y-6">
+<!-- Breadcrumbs -->
+<nav class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+<a class="hover:text-primary transition-colors" href="#">Admin</a>
+<span class="material-symbols-outlined text-xs">chevron_right</span>
+<span class="text-slate-900 dark:text-white font-medium">Project Management</span>
+</nav>
+<!-- Page Heading -->
+<div class="flex items-end justify-between">
+<div class="space-y-1">
+<h1 class="text-3xl font-black tracking-tight text-slate-900 dark:text-white">Portfolio Projects</h1>
+<p class="text-slate-500 dark:text-slate-400">Organize and manage your interactive project demos and technical documentation.</p>
+</div>
+</div>
+<!-- Projects Table -->
+<div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
+<table class="w-full text-left">
+<thead>
+<tr class="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
+<th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">Project</th>
+<th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">Type</th>
+<th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">Status</th>
+<th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">Updated</th>
+<th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500 text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+<tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+<td class="px-6 py-4">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded bg-slate-200 dark:bg-slate-700 bg-cover bg-center shadow-inner" data-alt="AI Chat Project Thumbnail" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBbaLAFcqxCe71HtiDPt1fONYsg2taWk-G52FzhKP9NOGLNFbiUrNVRV54puaHQDDWXOCvHRzxOTpVRoNGJCIFCUNVp9sFfYl9m5Q7JW2r_U6BmKjGrAFOdv7Z7bfmkIvRuYltHmwfTQYboeH3RLBGOYzfrL1G9w6iZzbEeWQuqB8FrtmkOBD2rF7AEezAadSxfJx_SXzatJZod2VkcvlxiR9nQQzO7Gwn6tGcXXZbJiXBhLZu4I1rNI2PG5DWVTGsY9zzZXusEjcG0");'></div>
+<span class="font-semibold text-slate-900 dark:text-slate-200">AI Chat Interface</span>
+</div>
+</td>
+<td class="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">Web Application</td>
+<td class="px-6 py-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-400">
+<span class="size-1.5 rounded-full bg-green-500"></span> Live
+                                    </span>
+</td>
+<td class="px-6 py-4 text-sm text-slate-500">Oct 24, 2023</td>
+<td class="px-6 py-4 text-right">
+<div class="flex items-center justify-end gap-2">
+<button class="p-2 text-primary hover:bg-primary/10 rounded-lg transition-colors">
+<span class="material-symbols-outlined text-lg">edit</span>
+</button>
+<button class="p-2 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors">
+<span class="material-symbols-outlined text-lg">delete</span>
+</button>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors bg-slate-50/50 dark:bg-slate-800/10">
+<td class="px-6 py-4">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded bg-slate-200 dark:bg-slate-700 bg-cover bg-center shadow-inner" data-alt="E-commerce Engine Thumbnail" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBl7k5FDvlqiUDsZ59ehfUtvwN_IBHFyaPk682q_-wMiRi4G-6LcJ-zOopP_u4c00qEdXLzl_kOqfKDegaevn5eWrNKaYYv8GEmKeOMn0Uaf54hQ4vCwbVnLKFqTqHQHoxGLU3K0sP9-ACWVtWrowzzBegc2Ol9pPVYV188pxerptEYegydZnRjDMHSsqEOYnmddmX_9Fc7wB0YfL3VT4cH_c-2H4COGpBv2r0gBHn7GzWlHKGaXbF3dmsGdTr7Hw5mD-Phwk0mp3jJ");'></div>
+<span class="font-semibold text-slate-900 dark:text-slate-200">E-commerce Engine</span>
+</div>
+</td>
+<td class="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">Microservice</td>
+<td class="px-6 py-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
+<span class="size-1.5 rounded-full bg-amber-500"></span> Draft
+                                    </span>
+</td>
+<td class="px-6 py-4 text-sm text-slate-500">Oct 20, 2023</td>
+<td class="px-6 py-4 text-right">
+<div class="flex items-center justify-end gap-2 text-primary">
+<span class="text-xs font-bold uppercase mr-2">Currently Editing</span>
+<button class="p-2 bg-primary text-white rounded-lg transition-colors shadow-lg shadow-primary/20">
+<span class="material-symbols-outlined text-lg">edit</span>
+</button>
+</div>
+</td>
+</tr>
+<tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+<td class="px-6 py-4">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded bg-slate-200 dark:bg-slate-700 bg-cover bg-center shadow-inner" data-alt="Portfolio Website Thumbnail" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBE-QbkvSE1qbBCUJX6NJLbVixwjHBNppb5F4BpRpp3JQTdocQxeZkmKTic3AXZ2qv8NIwwr55valMEVtJypPlA7jrUaGCU3K-5qAmEb8NKEAilC_PGXAk9cZiyR0dZwuDVlcyseuSop6p7Ang2evZkjl5uqwcEX4iXDotxVSMgeK-FUGoAxUKPlFLNL9uICMQKjurr1WmWW2yCV8XLuHzHz9LWqsca3a4cJMcgDTT1_8gDfJJ458hBeCGnqK-lzMchzO0HhOP8R2ss");'></div>
+<span class="font-semibold text-slate-900 dark:text-slate-200">Portfolio Website</span>
+</div>
+</td>
+<td class="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">Personal</td>
+<td class="px-6 py-4">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-400">
+<span class="size-1.5 rounded-full bg-green-500"></span> Live
+                                    </span>
+</td>
+<td class="px-6 py-4 text-sm text-slate-500">Sep 15, 2023</td>
+<td class="px-6 py-4 text-right">
+<div class="flex items-center justify-end gap-2">
+<button class="p-2 text-primary hover:bg-primary/10 rounded-lg transition-colors">
+<span class="material-symbols-outlined text-lg">edit</span>
+</button>
+<button class="p-2 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors">
+<span class="material-symbols-outlined text-lg">delete</span>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</main>
+</div>
+<!-- Edit Project Side-Panel Drawer -->
+<div class="fixed inset-0 z-50 flex justify-end">
+<!-- Backdrop -->
+<div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
+<!-- Drawer Content -->
+<div class="relative w-full max-w-xl bg-white dark:bg-slate-900 shadow-2xl flex flex-col h-full animate-slide-in-right">
+<header class="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+<div class="flex flex-col">
+<h2 class="text-xl font-bold text-slate-900 dark:text-white">Edit Project</h2>
+<p class="text-sm text-slate-500">Project ID: PROJ-ECOM-002</p>
+</div>
+<button class="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-400 transition-colors">
+<span class="material-symbols-outlined">close</span>
+</button>
+</header>
+<form class="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8">
+<!-- Project Name -->
+<div class="space-y-2">
+<label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Project Name</label>
+<input class="w-full bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all" type="text" value="E-commerce Engine"/>
+</div>
+<!-- Description -->
+<div class="space-y-2">
+<label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Description</label>
+<textarea class="w-full bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all resize-none" rows="4">A robust, scalable backend for modern retail apps. Features include real-time inventory tracking, multi-currency support, and Stripe integration.</textarea>
+<p class="text-[10px] text-slate-400 flex items-center gap-1"><span class="material-symbols-outlined text-xs">markdown</span> Markdown supported</p>
+</div>
+<!-- Thumbnail Upload -->
+<div class="space-y-3">
+<label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Thumbnail Preview</label>
+<div class="flex items-center gap-6">
+<div class="w-32 h-24 rounded-lg bg-slate-200 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 overflow-hidden group relative">
+<div class="w-full h-full bg-cover bg-center" data-alt="Current project thumbnail preview" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAkSpTfTTc-WtaZoag0DAuUYiQIaJaktCd7t0y6balPX0ga31vJlaJer_SJoAzPqFEEJsGricmyL255cVbnW6S6Qg1PqJ8fXFqcqjzm9sVVdDD92bmVlVmehIuYIUoTiU3I_kILCIJdFST-F9uoWNIa8_SUqpmvKZyI7HY1tZwGI7GXTNmK6qSrd980awjZayGA1METJvOtPtW3lKMEWBztllFJdMlusLgs0f3JjlfTriiPAwn-onztNBHvJZQ5Uk4rSWgKk4JHkSTa");'></div>
+<div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity cursor-pointer">
+<span class="material-symbols-outlined text-white">edit</span>
+</div>
+</div>
+<div class="flex-1">
+<p class="text-xs text-slate-500 mb-2 leading-relaxed">Recommended size: 1200x900px. <br/>PNG, JPG or WebP (Max 2MB)</p>
+<button class="text-primary text-sm font-bold hover:underline" type="button">Replace image</button>
+</div>
+</div>
+</div>
+<!-- Primary Upload Zones -->
+<div class="space-y-6 pt-2">
+<!-- Zone 1: Demo Package -->
+<div class="space-y-3">
+<div class="flex items-center justify-between">
+<label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Demo Package (ZIP)</label>
+<span class="text-[10px] font-bold text-green-500 uppercase tracking-widest flex items-center gap-1">
+<span class="material-symbols-outlined text-xs">check_circle</span> Validated
+                            </span>
+</div>
+<div class="border-2 border-dashed border-primary/40 bg-primary/5 rounded-xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-primary text-3xl">archive</span>
+<div class="text-center">
+<p class="text-sm font-semibold text-slate-900 dark:text-slate-100">ecommerce-engine-v2.zip</p>
+<p class="text-xs text-slate-500">12.4 MB • Ready to upload</p>
+</div>
+<div class="w-full mt-2 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+<div class="bg-primary h-full w-full"></div>
+</div>
+</div>
+</div>
+<!-- Zone 2: Documentation -->
+<div class="space-y-3">
+<label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Project Documentation (PDF/ZIP)</label>
+<div class="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-primary/50 rounded-xl p-8 flex flex-col items-center justify-center gap-3 transition-all cursor-pointer bg-slate-50/50 dark:bg-slate-800/50">
+<span class="material-symbols-outlined text-slate-400 text-4xl">description</span>
+<div class="text-center">
+<p class="text-sm font-medium text-slate-900 dark:text-slate-100">Drop your documentation here</p>
+<p class="text-xs text-slate-500">or click to browse from computer</p>
+</div>
+<p class="text-[10px] text-slate-400 uppercase tracking-tighter">Maximum file size: 50MB</p>
+</div>
+</div>
+</div>
+</form>
+<footer class="p-6 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex items-center justify-between shrink-0">
+<button class="px-6 py-2.5 text-sm font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors" type="button">Cancel</button>
+<div class="flex gap-3">
+<button class="px-6 py-2.5 text-sm font-bold text-slate-600 dark:text-slate-300 bg-slate-200 dark:bg-slate-800 rounded-lg hover:bg-slate-300 transition-all" type="button">Save Draft</button>
+<button class="px-8 py-2.5 text-sm font-bold text-white bg-primary rounded-lg hover:bg-primary/90 transition-all shadow-lg shadow-primary/25" type="submit">Update Project</button>
+</div>
+</footer>
+</div>
+</div>
+<!-- Feedback Toast (Validation) -->
+<div class="fixed bottom-8 left-1/2 -translate-x-1/2 z-[60] animate-bounce-in">
+<div class="bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-6 py-3 rounded-full shadow-2xl flex items-center gap-3 border border-slate-700 dark:border-slate-300">
+<span class="material-symbols-outlined text-primary">info</span>
+<span class="text-sm font-medium">Validation complete: All files are compatible.</span>
+<button class="ml-4 opacity-50 hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-sm">close</span>
+</button>
+</div>
+</div>
+</body></html>
