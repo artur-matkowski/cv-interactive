@@ -40,5 +40,27 @@ public static class DbInitializer
 
             logger.LogWarning("Default admin user created with password 'admin'. Please change this password immediately!");
         }
+
+        if (!await context.LlmConfigurations.AnyAsync())
+        {
+            logger.LogInformation("Seeding default LLM configuration...");
+
+            var llmConfig = new LlmConfiguration
+            {
+                Id = 1,
+                Endpoint = "https://api.groq.com/openai/v1",
+                Model = "llama-3.3-70b-versatile",
+                SystemPrompt = "You are a helpful assistant for CV-Interactive, a portfolio showcase application. Be concise, friendly, and helpful when discussing projects.",
+                DefaultTemperature = 0.7,
+                DefaultMaxTokens = 2048,
+                TimeoutSeconds = 120,
+                UpdatedAt = DateTime.UtcNow
+            };
+
+            context.LlmConfigurations.Add(llmConfig);
+            await context.SaveChangesAsync();
+
+            logger.LogInformation("Default LLM configuration created");
+        }
     }
 }

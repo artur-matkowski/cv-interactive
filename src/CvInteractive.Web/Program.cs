@@ -45,9 +45,18 @@ builder.Services.AddSingleton<PasswordHasher<AdminUser>>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<ISlugService, InMemorySlugService>();
 
-// Add chat service
+// Add LLM configuration and usage services
+builder.Services.AddScoped<ILlmConfigService, LlmConfigService>();
+builder.Services.AddScoped<ILlmUsageService, LlmUsageService>();
+
+// Add document storage service
+builder.Services.Configure<DocumentStorageSettings>(builder.Configuration.GetSection(DocumentStorageSettings.SectionName));
+builder.Services.AddSingleton<IDocumentStorageService, DocumentStorageService>();
+
+// Add chat service with dynamic configuration
 builder.Services.Configure<ChatSettings>(builder.Configuration.GetSection(ChatSettings.SectionName));
-builder.Services.AddHttpClient<IChatService, OpenAiChatService>();
+builder.Services.AddHttpClient("LlmApi");
+builder.Services.AddScoped<IChatService, DynamicChatService>();
 
 var app = builder.Build();
 

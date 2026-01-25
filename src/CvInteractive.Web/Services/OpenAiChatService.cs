@@ -37,6 +37,16 @@ public class OpenAiChatService : IChatService
         _httpClient.Timeout = TimeSpan.FromSeconds(_settings.TimeoutSeconds);
     }
 
+    public IAsyncEnumerable<string> SendMessageStreamingAsync(
+        IReadOnlyList<ChatMessage> messages,
+        ChatConfiguration configuration,
+        ChatCallerContext context,
+        CancellationToken cancellationToken = default)
+    {
+        // This basic implementation ignores context - use DynamicChatService for full functionality
+        return SendMessageStreamingAsync(messages, configuration, cancellationToken);
+    }
+
     public async IAsyncEnumerable<string> SendMessageStreamingAsync(
         IReadOnlyList<ChatMessage> messages,
         ChatConfiguration configuration,

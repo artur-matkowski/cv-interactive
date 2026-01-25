@@ -16,6 +16,37 @@ public interface IChatService
         IReadOnlyList<ChatMessage> messages,
         ChatConfiguration configuration,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sends a message to the LLM and streams the response with caller context for tracking.
+    /// </summary>
+    /// <param name="messages">The conversation history including the new message.</param>
+    /// <param name="configuration">Chat configuration including system prompt and context.</param>
+    /// <param name="context">Caller context for usage tracking.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Async enumerable of response chunks for streaming.</returns>
+    IAsyncEnumerable<string> SendMessageStreamingAsync(
+        IReadOnlyList<ChatMessage> messages,
+        ChatConfiguration configuration,
+        ChatCallerContext context,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Context about the caller for usage tracking.
+/// </summary>
+public class ChatCallerContext
+{
+    /// <summary>
+    /// The slug associated with this request. Null for admin preview.
+    /// </summary>
+    public string? Slug { get; set; }
+
+    /// <summary>
+    /// Whether to use dynamic configuration from the database.
+    /// If false, uses the configuration passed to the method.
+    /// </summary>
+    public bool UseDynamicConfig { get; set; } = true;
 }
 
 /// <summary>

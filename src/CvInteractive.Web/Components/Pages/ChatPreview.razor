@@ -216,7 +216,14 @@
 
             Logger.LogDebug("Starting chat request with {MessageCount} messages", chatMessages.Count);
 
-            await foreach (var chunk in ChatService.SendMessageStreamingAsync(chatMessages, config, _cts.Token))
+            // Admin preview uses dynamic config but no slug for tracking
+            var context = new ChatCallerContext
+            {
+                Slug = null, // Admin preview
+                UseDynamicConfig = false // Use config from the UI for preview testing
+            };
+
+            await foreach (var chunk in ChatService.SendMessageStreamingAsync(chatMessages, config, context, _cts.Token))
             {
                 assistantMessage.Content += chunk;
                 StateHasChanged();
