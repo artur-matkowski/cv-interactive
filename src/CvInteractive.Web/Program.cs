@@ -45,6 +45,10 @@ builder.Services.AddSingleton<PasswordHasher<AdminUser>>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<ISlugService, InMemorySlugService>();
 
+// Add chat service
+builder.Services.Configure<ChatSettings>(builder.Configuration.GetSection(ChatSettings.SectionName));
+builder.Services.AddHttpClient<IChatService, OpenAiChatService>();
+
 var app = builder.Build();
 
 var logger = app.Services.GetRequiredService<ILogger<Program>>();
