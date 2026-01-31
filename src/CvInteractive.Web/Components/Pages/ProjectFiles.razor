@@ -1,0 +1,513 @@
+@page "/projects/{ProjectId:int}/files"
+@rendermode InteractiveServer
+@layout AdminLayout
+@attribute [Authorize]
+@using CvInteractive.Web.Data.Entities
+@using CvInteractive.Web.Services
+@inject IProjectStorageService ProjectStorage
+@inject NavigationManager Navigation
+
+<PageTitle>@(_project?.Name ?? "Project") Files - CV-Interactive</PageTitle>
+
+<div class="p-8 max-w-5xl">
+    <div class="flex items-center gap-2 text-[#9dadb9] text-sm mb-4">
+        <a href="/projects" class="hover:text-white">Projects</a>
+        <span class="material-symbols-outlined text-sm">chevron_right</span>
+        @if (_project != null)
+        {
+            <a href="/projects/@ProjectId" class="hover:text-white">@_project.Name</a>
+            <span class="material-symbols-outlined text-sm">chevron_right</span>
+        }
+        <span class="text-white">Files</span>
+    </div>
+
+    <h1 class="text-2xl font-bold text-white mb-6">Project Files</h1>
+
+    @if (_loading)
+    {
+        <div class="flex items-center justify-center py-12">
+            <div class="flex items-center gap-3">
+                <div class="size-2 bg-primary rounded-full animate-bounce"></div>
+                <div class="size-2 bg-primary rounded-full animate-bounce [animation-delay:0.2s]"></div>
+                <div class="size-2 bg-primary rounded-full animate-bounce [animation-delay:0.4s]"></div>
+            </div>
+        </div>
+    }
+    else if (_project == null)
+    {
+        <div class="bg-red-500/20 border border-red-500/50 text-red-400 px-4 py-3 rounded-lg">
+            Project not found
+        </div>
+    }
+    else
+    {
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <div class="bg-red-500/20 border border-red-500/50 text-red-400 px-4 py-3 rounded-lg mb-6">
+                @_errorMessage
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(_successMessage))
+        {
+            <div class="bg-green-500/20 border border-green-500/50 text-green-400 px-4 py-3 rounded-lg mb-6">
+                @_successMessage
+            </div>
+        }
+
+        <!-- Thumbnail Section -->
+        <div class="bg-[#1c2529] rounded-lg border border-[#283239] p-6 mb-6">
+            <h2 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                <span class="material-symbols-outlined text-primary">image</span>
+                Thumbnail
+            </h2>
+
+            <div class="flex items-start gap-6">
+                @if (!string.IsNullOrEmpty(_project.ThumbnailPath))
+                {
+                    <div class="flex-shrink-0">
+                        <img src="/@_project.ThumbnailPath?v=@DateTime.UtcNow.Ticks" alt="Thumbnail"
+                            class="w-[300px] h-[200px] object-cover rounded-lg border border-[#283239]" />
+                        @{ var thumbnailFile = _files.FirstOrDefault(f => f.FileType == ProjectFileType.Thumbnail); }
+                        @if (thumbnailFile != null)
+                        {
+                            <p class="text-[#9dadb9] text-sm mt-2">
+                                @thumbnailFile.FileName (@FormatBytes(thumbnailFile.SizeBytes))
+                            </p>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="w-[300px] h-[200px] bg-[#0d141c] rounded-lg border-2 border-dashed border-[#283239] flex flex-col items-center justify-center">
+                        <span class="material-symbols-outlined text-4xl text-[#9dadb9] mb-2">add_photo_alternate</span>
+                        <span class="text-[#9dadb9] text-sm">No thumbnail</span>
+                    </div>
+                }
+
+                <div class="flex-1">
+                    <InputFile OnChange="UploadThumbnail" accept=".png,.jpg,.jpeg,.webp"
+                        class="block w-full text-sm text-[#9dadb9] file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary file:text-white hover:file:bg-primary/90" />
+                    <p class="text-[#9dadb9] text-xs mt-2">PNG, JPG, or WebP. Max 2MB. Recommended: 1200x800px.</p>
+
+                    @if (_uploadingThumbnail)
+                    {
+                        <div class="flex items-center gap-2 mt-3 text-primary">
+                            <span class="material-symbols-outlined animate-spin">sync</span>
+                            <span class="text-sm">Uploading thumbnail...</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Demo Files Section -->
+        <div class="bg-[#1c2529] rounded-lg border border-[#283239] p-6 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold text-white flex items-center gap-2">
+                    <span class="material-symbols-outlined text-primary">web</span>
+                    Demo Files
+                </h2>
+                @if (_project.DemoPath != null)
+                {
+                    <a href="/demos/@_project.Id/demo/index.html" target="_blank"
+                        class="text-primary hover:text-primary/80 text-sm flex items-center gap-1">
+                        <span class="material-symbols-outlined text-sm">open_in_new</span>
+                        Preview Demo
+                    </a>
+                }
+            </div>
+
+            @if (_project.DemoPath != null)
+            {
+                var demoFiles = _files.Where(f => f.FileType == ProjectFileType.DemoAsset || f.FileType == ProjectFileType.DemoDoc).ToList();
+                var acceptedDemo = demoFiles.Where(f => f.Status == ProjectFileStatus.Accepted).ToList();
+                var rejectedDemo = demoFiles.Where(f => f.Status == ProjectFileStatus.Rejected).ToList();
+                var skippedDemo = demoFiles.Where(f => f.Status == ProjectFileStatus.Skipped).ToList();
+
+                <div class="flex items-center gap-4 mb-4 p-3 bg-[#0d141c] rounded-lg">
+                    <span class="material-symbols-outlined text-green-400">check_circle</span>
+                    <div class="flex-1">
+                        <p class="text-white text-sm font-medium">Version @_project.DemoVersion</p>
+                        <p class="text-[#9dadb9] text-xs">
+                            @acceptedDemo.Count files - @FormatBytes(_project.DemoSizeBytes)
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs">
+                        <span class="text-green-400">@acceptedDemo.Count accepted</span>
+                        @if (rejectedDemo.Count > 0)
+                        {
+                            <span class="text-red-400">@rejectedDemo.Count rejected</span>
+                        }
+                        @if (skippedDemo.Count > 0)
+                        {
+                            <span class="text-yellow-400">@skippedDemo.Count skipped</span>
+                        }
+                    </div>
+                </div>
+
+                <!-- Expandable file list -->
+                <div class="mb-4">
+                    <button @onclick="() => _showDemoFiles = !_showDemoFiles"
+                        class="flex items-center gap-2 text-[#9dadb9] hover:text-white text-sm">
+                        <span class="material-symbols-outlined text-sm">@(_showDemoFiles ? "expand_less" : "expand_more")</span>
+                        @(_showDemoFiles ? "Hide" : "Show") file list (@demoFiles.Count files)
+                    </button>
+
+                    @if (_showDemoFiles)
+                    {
+                        <div class="mt-3 max-h-64 overflow-y-auto space-y-1 bg-[#0d141c] rounded-lg p-3">
+                            @foreach (var file in demoFiles.OrderBy(f => f.Status).ThenBy(f => f.RelativePath))
+                            {
+                                <div class="flex items-center gap-2 text-sm py-1">
+                                    @if (file.Status == ProjectFileStatus.Accepted)
+                                    {
+                                        <span class="material-symbols-outlined text-green-400 text-sm">check</span>
+                                    }
+                                    else if (file.Status == ProjectFileStatus.Rejected)
+                                    {
+                                        <span class="material-symbols-outlined text-red-400 text-sm">close</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="material-symbols-outlined text-yellow-400 text-sm">remove</span>
+                                    }
+                                    <span class="@(file.Status == ProjectFileStatus.Accepted ? "text-white" : "text-[#9dadb9]") font-mono text-xs flex-1 truncate">
+                                        @file.RelativePath
+                                    </span>
+                                    <span class="text-[#9dadb9] text-xs">@FormatBytes(file.SizeBytes)</span>
+                                    @if (!string.IsNullOrEmpty(file.StatusReason))
+                                    {
+                                        <span class="text-xs @(file.Status == ProjectFileStatus.Rejected ? "text-red-400" : "text-yellow-400")">
+                                            - @file.StatusReason
+                                        </span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="p-4 bg-[#0d141c] rounded-lg text-center mb-4">
+                    <span class="material-symbols-outlined text-2xl text-[#9dadb9] mb-2">folder_off</span>
+                    <p class="text-[#9dadb9] text-sm">No demo uploaded yet</p>
+                </div>
+            }
+
+            <div>
+                <InputFile OnChange="OnDemoFileSelected" accept=".zip"
+                    class="block w-full text-sm text-[#9dadb9] file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary file:text-white hover:file:bg-primary/90" />
+                <p class="text-[#9dadb9] text-xs mt-2">ZIP file containing index.html at root. Max 50MB. Allowed: HTML, CSS, JS, images, videos, fonts, JSON.</p>
+
+                @if (_pendingDemoFile != null)
+                {
+                    <div class="flex items-center gap-2 mt-2 text-green-400">
+                        <span class="material-symbols-outlined text-sm">check</span>
+                        <span class="text-sm">@_pendingDemoFile.Name selected (@FormatBytes(_pendingDemoFile.Size))</span>
+                        <button @onclick="UploadDemo"
+                            class="ml-auto bg-primary hover:bg-primary/90 text-white px-3 py-1 rounded text-sm">
+                            Upload
+                        </button>
+                    </div>
+                }
+
+                @if (_uploadingDemo)
+                {
+                    <div class="flex items-center gap-2 mt-3 text-primary">
+                        <span class="material-symbols-outlined animate-spin">sync</span>
+                        <span class="text-sm">Uploading and extracting demo...</span>
+                    </div>
+                }
+
+                @if (_lastDemoResult != null && _lastDemoResult.ProcessedFiles != null)
+                {
+                    <div class="mt-4 p-3 bg-[#0d141c] rounded-lg">
+                        <h4 class="text-white text-sm font-medium mb-2">Upload Results</h4>
+                        <div class="flex items-center gap-3 text-xs mb-2">
+                            <span class="text-green-400">@_lastDemoResult.AcceptedCount accepted</span>
+                            @if (_lastDemoResult.RejectedCount > 0)
+                            {
+                                <span class="text-red-400">@_lastDemoResult.RejectedCount rejected</span>
+                            }
+                            @if (_lastDemoResult.SkippedCount > 0)
+                            {
+                                <span class="text-yellow-400">@_lastDemoResult.SkippedCount skipped</span>
+                            }
+                        </div>
+                        @if (_lastDemoResult.RejectedCount > 0 || _lastDemoResult.SkippedCount > 0)
+                        {
+                            <div class="space-y-1 max-h-32 overflow-y-auto">
+                                @foreach (var file in _lastDemoResult.ProcessedFiles.Where(f => f.Status != ProjectFileStatus.Accepted))
+                                {
+                                    <div class="flex items-center gap-2 text-xs">
+                                        <span class="material-symbols-outlined text-xs @(file.Status == ProjectFileStatus.Rejected ? "text-red-400" : "text-yellow-400")">
+                                            @(file.Status == ProjectFileStatus.Rejected ? "close" : "remove")
+                                        </span>
+                                        <span class="text-[#9dadb9] font-mono truncate">@file.FileName</span>
+                                        <span class="text-xs @(file.Status == ProjectFileStatus.Rejected ? "text-red-400" : "text-yellow-400")">
+                                            @file.StatusReason
+                                        </span>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Documentation Section -->
+        <div class="bg-[#1c2529] rounded-lg border border-[#283239] p-6">
+            <h2 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                <span class="material-symbols-outlined text-primary">description</span>
+                Documentation
+            </h2>
+
+            @{
+                var docFiles = _files.Where(f => f.FileType == ProjectFileType.TechnicalDoc).ToList();
+                var demoDocFiles = _files.Where(f => f.FileType == ProjectFileType.DemoDoc).ToList();
+                var allDocFiles = docFiles.Concat(demoDocFiles).ToList();
+                var acceptedDocs = allDocFiles.Where(f => f.Status == ProjectFileStatus.Accepted).ToList();
+            }
+
+            @if (acceptedDocs.Any())
+            {
+                <div class="mb-4 space-y-2">
+                    @foreach (var doc in acceptedDocs.OrderBy(d => d.FileType).ThenBy(d => d.FileName))
+                    {
+                        <div class="flex items-center gap-3 p-2 bg-[#0d141c] rounded">
+                            <span class="material-symbols-outlined text-[#9dadb9] text-lg">description</span>
+                            <span class="text-white text-sm flex-1">@doc.FileName</span>
+                            <span class="text-xs px-2 py-0.5 rounded @(doc.FileType == ProjectFileType.DemoDoc ? "bg-blue-500/20 text-blue-400" : "bg-purple-500/20 text-purple-400")">
+                                @(doc.FileType == ProjectFileType.DemoDoc ? "Demo" : "Technical")
+                            </span>
+                            <span class="text-[#9dadb9] text-xs">@FormatBytes(doc.SizeBytes)</span>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="p-4 bg-[#0d141c] rounded-lg text-center mb-4">
+                    <span class="material-symbols-outlined text-2xl text-[#9dadb9] mb-2">folder_off</span>
+                    <p class="text-[#9dadb9] text-sm">No documentation yet</p>
+                    <p class="text-[#9dadb9] text-xs mt-1">Add DEMO.md to your demo ZIP or upload docs ZIP below</p>
+                </div>
+            }
+
+            <div>
+                <InputFile OnChange="UploadDocs" accept=".zip"
+                    class="block w-full text-sm text-[#9dadb9] file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-[#283239] file:text-white hover:file:bg-[#3a4a59]" />
+                <p class="text-[#9dadb9] text-xs mt-2">ZIP file with .md or .txt files for technical docs. Max 10MB. DEMO.md should be in the demo ZIP.</p>
+            </div>
+
+            @if (_uploadingDocs)
+            {
+                <div class="flex items-center gap-2 mt-3 text-primary">
+                    <span class="material-symbols-outlined animate-spin">sync</span>
+                    <span class="text-sm">Uploading documentation...</span>
+                </div>
+            }
+
+            @if (_lastDocsResult != null && _lastDocsResult.ProcessedFiles != null)
+            {
+                <div class="mt-4 p-3 bg-[#0d141c] rounded-lg">
+                    <h4 class="text-white text-sm font-medium mb-2">Upload Results</h4>
+                    <div class="flex items-center gap-3 text-xs mb-2">
+                        <span class="text-green-400">@_lastDocsResult.AcceptedCount accepted</span>
+                        @if (_lastDocsResult.RejectedCount > 0)
+                        {
+                            <span class="text-red-400">@_lastDocsResult.RejectedCount rejected</span>
+                        }
+                        @if (_lastDocsResult.SkippedCount > 0)
+                        {
+                            <span class="text-yellow-400">@_lastDocsResult.SkippedCount skipped</span>
+                        }
+                    </div>
+                    @if (_lastDocsResult.RejectedCount > 0 || _lastDocsResult.SkippedCount > 0)
+                    {
+                        <div class="space-y-1">
+                            @foreach (var file in _lastDocsResult.ProcessedFiles.Where(f => f.Status != ProjectFileStatus.Accepted))
+                            {
+                                <div class="flex items-center gap-2 text-xs">
+                                    <span class="material-symbols-outlined text-xs @(file.Status == ProjectFileStatus.Rejected ? "text-red-400" : "text-yellow-400")">
+                                        @(file.Status == ProjectFileStatus.Rejected ? "close" : "remove")
+                                    </span>
+                                    <span class="text-[#9dadb9] font-mono">@file.FileName</span>
+                                    <span class="text-xs @(file.Status == ProjectFileStatus.Rejected ? "text-red-400" : "text-yellow-400")">
+                                        @file.StatusReason
+                                    </span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int ProjectId { get; set; }
+
+    private Project? _project;
+    private List<ProjectFile> _files = [];
+    private bool _loading = true;
+
+    private string? _errorMessage;
+    private string? _successMessage;
+
+    private bool _uploadingThumbnail;
+    private bool _uploadingDemo;
+    private bool _uploadingDocs;
+    private bool _showDemoFiles;
+
+    private IBrowserFile? _pendingDemoFile;
+    private DemoUploadResult? _lastDemoResult;
+    private DocsUploadResult? _lastDocsResult;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProjectAsync();
+    }
+
+    private async Task LoadProjectAsync()
+    {
+        _loading = true;
+        _project = await ProjectStorage.GetProjectByIdAsync(ProjectId);
+        if (_project != null)
+        {
+            _files = (await ProjectStorage.GetProjectFilesAsync(ProjectId)).ToList();
+        }
+        _loading = false;
+    }
+
+    private void OnDemoFileSelected(InputFileChangeEventArgs e)
+    {
+        _errorMessage = null;
+        _lastDemoResult = null;
+        var file = e.File;
+        if (file.Size > 50 * 1024 * 1024)
+        {
+            _errorMessage = "Demo ZIP must be under 50MB.";
+            _pendingDemoFile = null;
+            return;
+        }
+        _pendingDemoFile = file;
+    }
+
+    private async Task UploadDemo()
+    {
+        if (_pendingDemoFile == null) return;
+
+        _errorMessage = null;
+        _successMessage = null;
+        _uploadingDemo = true;
+
+        try
+        {
+            using var stream = _pendingDemoFile.OpenReadStream(50 * 1024 * 1024);
+            _lastDemoResult = await ProjectStorage.UploadDemoAsync(ProjectId, stream);
+
+            if (_lastDemoResult.Success)
+            {
+                _successMessage = $"Demo v{_lastDemoResult.Version} uploaded! {_lastDemoResult.AcceptedCount} files extracted.";
+                await LoadProjectAsync();
+            }
+            else
+            {
+                _errorMessage = _lastDemoResult.ErrorMessage;
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _uploadingDemo = false;
+            _pendingDemoFile = null;
+        }
+    }
+
+    private async Task UploadThumbnail(InputFileChangeEventArgs e)
+    {
+        _errorMessage = null;
+        _successMessage = null;
+
+        var file = e.File;
+        if (file.Size > 2 * 1024 * 1024)
+        {
+            _errorMessage = "Thumbnail must be under 2MB.";
+            return;
+        }
+
+        _uploadingThumbnail = true;
+
+        try
+        {
+            using var stream = file.OpenReadStream(2 * 1024 * 1024);
+            await ProjectStorage.UploadThumbnailAsync(ProjectId, file.Name, stream);
+            _successMessage = "Thumbnail uploaded!";
+            await LoadProjectAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _uploadingThumbnail = false;
+        }
+    }
+
+    private async Task UploadDocs(InputFileChangeEventArgs e)
+    {
+        _errorMessage = null;
+        _successMessage = null;
+        _lastDocsResult = null;
+        _uploadingDocs = true;
+
+        var file = e.File;
+        if (file.Size > 10 * 1024 * 1024)
+        {
+            _errorMessage = "Docs ZIP must be under 10MB.";
+            _uploadingDocs = false;
+            return;
+        }
+
+        try
+        {
+            using var stream = file.OpenReadStream(10 * 1024 * 1024);
+            _lastDocsResult = await ProjectStorage.UploadDocsAsync(ProjectId, stream);
+
+            if (_lastDocsResult.Success)
+            {
+                _successMessage = $"Documentation uploaded! {_lastDocsResult.AcceptedCount} files.";
+                await LoadProjectAsync();
+            }
+            else
+            {
+                _errorMessage = _lastDocsResult.ErrorMessage;
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _uploadingDocs = false;
+        }
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
+        return $"{bytes / 1024.0 / 1024.0:F1} MB";
+    }
+}

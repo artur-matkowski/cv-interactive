@@ -71,4 +71,14 @@ public class Project
     /// Visitor slugs associated with this project.
     /// </summary>
     public ICollection<VisitorSlug> VisitorSlugs { get; set; } = new List<VisitorSlug>();
+
+    /// <summary>
+    /// LLM-generated index entry for this project.
+    /// </summary>
+    public ProjectIndexEntry? IndexEntry { get; set; }
+
+    /// <summary>
+    /// All files associated with this project (demo assets, docs, thumbnail).
+    /// </summary>
+    public ICollection<ProjectFile> Files { get; set; } = new List<ProjectFile>();
 }

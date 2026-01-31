@@ -276,6 +276,135 @@ namespace CvInteractive.Web.Migrations
                     b.ToTable("project_docs", (string)null);
                 });
 
+            modelBuilder.Entity("CvInteractive.Web.Data.Entities.ProjectFile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("extension");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<int>("FileType")
+                        .HasColumnType("integer")
+                        .HasColumnName("file_type");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("integer")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("RelativePath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("relative_path");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("status_reason");
+
+                    b.Property<Guid>("UploadBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("upload_batch_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "FileType");
+
+                    b.HasIndex("ProjectId", "RelativePath")
+                        .IsUnique();
+
+                    b.ToTable("project_files", (string)null);
+                });
+
+            modelBuilder.Entity("CvInteractive.Web.Data.Entities.ProjectIndexEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("GeneratedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("generated_at");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("integer")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("summary");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId")
+                        .IsUnique();
+
+                    b.ToTable("project_index_entries", (string)null);
+                });
+
+            modelBuilder.Entity("CvInteractive.Web.Data.Entities.SystemPrompt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content");
+
+                    b.Property<string>("PromptKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("prompt_key");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PromptKey")
+                        .IsUnique();
+
+                    b.ToTable("system_prompts", (string)null);
+                });
+
             modelBuilder.Entity("CvInteractive.Web.Data.Entities.VisitorSlug", b =>
                 {
                     b.Property<int>("Id")
@@ -343,6 +472,28 @@ namespace CvInteractive.Web.Migrations
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("CvInteractive.Web.Data.Entities.ProjectFile", b =>
+                {
+                    b.HasOne("CvInteractive.Web.Data.Entities.Project", "Project")
+                        .WithMany("Files")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("CvInteractive.Web.Data.Entities.ProjectIndexEntry", b =>
+                {
+                    b.HasOne("CvInteractive.Web.Data.Entities.Project", "Project")
+                        .WithOne("IndexEntry")
+                        .HasForeignKey("CvInteractive.Web.Data.Entities.ProjectIndexEntry", "ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Project");
+                });
+
             modelBuilder.Entity("CvInteractive.Web.Data.Entities.VisitorSlug", b =>
                 {
                     b.HasOne("CvInteractive.Web.Data.Entities.Project", "Project")
@@ -356,6 +507,10 @@ namespace CvInteractive.Web.Migrations
             modelBuilder.Entity("CvInteractive.Web.Data.Entities.Project", b =>
                 {
                     b.Navigation("Documents");
+
+                    b.Navigation("Files");
+
+                    b.Navigation("IndexEntry");
 
                     b.Navigation("VisitorSlugs");
                 });

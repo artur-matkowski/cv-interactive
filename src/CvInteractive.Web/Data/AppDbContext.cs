@@ -15,6 +15,9 @@ public class AppDbContext : DbContext
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<ProjectDoc> ProjectDocs => Set<ProjectDoc>();
     public DbSet<VisitorSlug> VisitorSlugs => Set<VisitorSlug>();
+    public DbSet<ProjectIndexEntry> ProjectIndexEntries => Set<ProjectIndexEntry>();
+    public DbSet<SystemPrompt> SystemPrompts => Set<SystemPrompt>();
+    public DbSet<ProjectFile> ProjectFiles => Set<ProjectFile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -254,6 +257,112 @@ public class AppDbContext : DbContext
 
             entity.HasIndex(e => e.ProjectId);
             entity.HasIndex(e => e.IsActive);
+        });
+
+        modelBuilder.Entity<ProjectIndexEntry>(entity =>
+        {
+            entity.ToTable("project_index_entries");
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id");
+
+            entity.Property(e => e.ProjectId)
+                .HasColumnName("project_id");
+
+            entity.Property(e => e.Summary)
+                .HasColumnName("summary")
+                .HasMaxLength(1000)
+                .IsRequired();
+
+            entity.Property(e => e.GeneratedAt)
+                .HasColumnName("generated_at");
+
+            entity.HasOne(e => e.Project)
+                .WithOne(p => p.IndexEntry)
+                .HasForeignKey<ProjectIndexEntry>(e => e.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => e.ProjectId)
+                .IsUnique();
+        });
+
+        modelBuilder.Entity<SystemPrompt>(entity =>
+        {
+            entity.ToTable("system_prompts");
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id");
+
+            entity.Property(e => e.PromptKey)
+                .HasColumnName("prompt_key")
+                .HasMaxLength(50)
+                .IsRequired();
+
+            entity.Property(e => e.Content)
+                .HasColumnName("content")
+                .IsRequired();
+
+            entity.Property(e => e.UpdatedAt)
+                .HasColumnName("updated_at");
+
+            entity.HasIndex(e => e.PromptKey)
+                .IsUnique();
+        });
+
+        modelBuilder.Entity<ProjectFile>(entity =>
+        {
+            entity.ToTable("project_files");
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id");
+
+            entity.Property(e => e.ProjectId)
+                .HasColumnName("project_id");
+
+            entity.Property(e => e.RelativePath)
+                .HasColumnName("relative_path")
+                .HasMaxLength(500)
+                .IsRequired();
+
+            entity.Property(e => e.FileName)
+                .HasColumnName("file_name")
+                .HasMaxLength(255)
+                .IsRequired();
+
+            entity.Property(e => e.Extension)
+                .HasColumnName("extension")
+                .HasMaxLength(50);
+
+            entity.Property(e => e.FileType)
+                .HasColumnName("file_type")
+                .HasConversion<int>();
+
+            entity.Property(e => e.Status)
+                .HasColumnName("status")
+                .HasConversion<int>();
+
+            entity.Property(e => e.StatusReason)
+                .HasColumnName("status_reason")
+                .HasMaxLength(500);
+
+            entity.Property(e => e.SizeBytes)
+                .HasColumnName("size_bytes");
+
+            entity.Property(e => e.UploadBatchId)
+                .HasColumnName("upload_batch_id");
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at");
+
+            entity.HasOne(e => e.Project)
+                .WithMany(p => p.Files)
+                .HasForeignKey(e => e.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.ProjectId, e.RelativePath })
+                .IsUnique();
+
+            entity.HasIndex(e => new { e.ProjectId, e.FileType });
         });
     }
 }

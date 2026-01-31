@@ -5,7 +5,9 @@
 @attribute [Authorize]
 @using CvInteractive.Web.Data.Entities
 @using CvInteractive.Web.Services
+@using CvInteractive.Web.Services.Conversation
 @inject IProjectStorageService ProjectStorage
+@inject IProjectIndexService ProjectIndexService
 @inject NavigationManager Navigation
 
 <PageTitle>@(IsNew ? "New Project" : "Edit Project") - CV-Interactive</PageTitle>
@@ -82,105 +84,96 @@
         </div>
     </div>
 
-    <!-- Demo Upload (available for both new and existing) -->
-    <div class="bg-[#1c2529] rounded-lg border border-[#283239] p-6 mb-6">
-        <h2 class="text-lg font-semibold text-white mb-4">Demo</h2>
-
-        @if (!IsNew && _project?.DemoPath != null)
-        {
-            <div class="flex items-center gap-4 mb-4 p-3 bg-[#0d141c] rounded-lg">
-                <span class="material-symbols-outlined text-green-400">check_circle</span>
-                <div class="flex-1">
-                    <p class="text-white text-sm">Demo uploaded (v@(_project.DemoVersion))</p>
-                    <p class="text-[#9dadb9] text-xs">@FormatBytes(_project.DemoSizeBytes)</p>
-                </div>
-                <a href="/demos/@_project.Id/index.html" target="_blank"
-                    class="text-primary hover:text-primary/80 text-sm flex items-center gap-1">
-                    <span class="material-symbols-outlined text-sm">open_in_new</span>
-                    Preview
-                </a>
-            </div>
-        }
-
-        <div>
-            <InputFile OnChange="OnDemoFileSelected" accept=".zip"
-                class="block w-full text-sm text-[#9dadb9] file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary file:text-white hover:file:bg-primary/90" />
-            <p class="text-[#9dadb9] text-xs mt-2">ZIP file containing index.html at root. Max 50MB. Allowed: HTML, CSS, JS, images, videos, fonts, JSON.</p>
-            @if (_pendingDemoFile != null)
-            {
-                <div class="flex items-center gap-2 mt-2 text-green-400">
-                    <span class="material-symbols-outlined text-sm">check</span>
-                    <span class="text-sm">@_pendingDemoFile.Name selected (@FormatBytes(_pendingDemoFile.Size))</span>
-                </div>
-            }
-        </div>
-
-        @if (_uploadingDemo)
-        {
-            <div class="flex items-center gap-2 mt-3 text-primary">
-                <span class="material-symbols-outlined animate-spin">sync</span>
-                <span class="text-sm">Uploading and extracting demo...</span>
-            </div>
-        }
-    </div>
-
     @if (!IsNew && _project != null)
     {
-        <!-- Thumbnail Upload -->
+        <!-- Files Overview & Link -->
         <div class="bg-[#1c2529] rounded-lg border border-[#283239] p-6 mb-6">
-            <h2 class="text-lg font-semibold text-white mb-4">Thumbnail</h2>
-
-            <div class="flex items-start gap-4">
-                @if (!string.IsNullOrEmpty(_project.ThumbnailPath))
-                {
-                    <img src="/@_project.ThumbnailPath?v=@DateTime.UtcNow.Ticks" alt="Thumbnail" class="w-32 h-20 object-cover rounded" />
-                }
-                else
-                {
-                    <div class="w-32 h-20 bg-[#283239] rounded flex items-center justify-center">
-                        <span class="material-symbols-outlined text-2xl text-[#9dadb9]">image</span>
-                    </div>
-                }
-                <div class="flex-1">
-                    <InputFile OnChange="UploadThumbnail" accept=".png,.jpg,.jpeg,.webp"
-                        class="block w-full text-sm text-[#9dadb9] file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary file:text-white hover:file:bg-primary/90" />
-                    <p class="text-[#9dadb9] text-xs mt-2">PNG, JPG, or WebP. Max 2MB.</p>
-                </div>
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold text-white">Project Files</h2>
+                <a href="/projects/@ProjectId/files"
+                    class="flex items-center gap-2 bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                    <span class="material-symbols-outlined text-lg">folder</span>
+                    Manage Files
+                </a>
             </div>
-        </div>
 
-        <!-- Documentation Upload -->
-        <div class="bg-[#1c2529] rounded-lg border border-[#283239] p-6 mb-6">
-            <h2 class="text-lg font-semibold text-white mb-4">Documentation</h2>
-
-            @if (_project.Documents.Any())
-            {
-                <div class="mb-4 space-y-2">
-                    @foreach (var doc in _project.Documents.OrderBy(d => d.SortOrder))
+            <div class="grid grid-cols-3 gap-4">
+                <!-- Thumbnail Preview -->
+                <div class="bg-[#0d141c] rounded-lg p-4">
+                    <div class="flex items-center gap-2 mb-3">
+                        <span class="material-symbols-outlined text-primary text-lg">image</span>
+                        <span class="text-white text-sm font-medium">Thumbnail</span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(_project.ThumbnailPath))
                     {
-                        <div class="flex items-center gap-3 p-2 bg-[#0d141c] rounded">
-                            <span class="material-symbols-outlined text-[#9dadb9] text-lg">description</span>
-                            <span class="text-white text-sm flex-1">@doc.FileName</span>
-                            <span class="text-[#9dadb9] text-xs">@doc.DocType</span>
-                            <span class="text-[#9dadb9] text-xs">@FormatBytes(doc.SizeBytes)</span>
+                        <img src="/@_project.ThumbnailPath?v=@DateTime.UtcNow.Ticks" alt="Thumbnail"
+                            class="w-full h-20 object-cover rounded" />
+                    }
+                    else
+                    {
+                        <div class="w-full h-20 bg-[#283239] rounded flex items-center justify-center">
+                            <span class="material-symbols-outlined text-2xl text-[#9dadb9]">add_photo_alternate</span>
                         </div>
                     }
                 </div>
-            }
 
-            <div>
-                <InputFile OnChange="UploadDocs" accept=".zip"
-                    class="block w-full text-sm text-[#9dadb9] file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-[#283239] file:text-white hover:file:bg-[#3a4a59]" />
-                <p class="text-[#9dadb9] text-xs mt-2">ZIP file with .md or .txt files. Max 10MB. DEMO.md should be in the demo ZIP, not here.</p>
-            </div>
-
-            @if (_uploadingDocs)
-            {
-                <div class="flex items-center gap-2 mt-3 text-primary">
-                    <span class="material-symbols-outlined animate-spin">sync</span>
-                    <span class="text-sm">Uploading documentation...</span>
+                <!-- Demo Status -->
+                <div class="bg-[#0d141c] rounded-lg p-4">
+                    <div class="flex items-center gap-2 mb-3">
+                        <span class="material-symbols-outlined text-primary text-lg">web</span>
+                        <span class="text-white text-sm font-medium">Demo</span>
+                    </div>
+                    @if (_project.DemoPath != null)
+                    {
+                        <div class="flex items-center gap-2">
+                            <span class="material-symbols-outlined text-green-400 text-sm">check_circle</span>
+                            <span class="text-white text-sm">v@(_project.DemoVersion)</span>
+                            <span class="text-[#9dadb9] text-xs">(@FormatBytes(_project.DemoSizeBytes))</span>
+                        </div>
+                        <a href="/demos/@_project.Id/demo/index.html" target="_blank"
+                            class="text-primary hover:text-primary/80 text-xs flex items-center gap-1 mt-2">
+                            <span class="material-symbols-outlined text-xs">open_in_new</span>
+                            Preview
+                        </a>
+                    }
+                    else
+                    {
+                        <div class="flex items-center gap-2 text-[#9dadb9]">
+                            <span class="material-symbols-outlined text-sm">info</span>
+                            <span class="text-sm">Not uploaded</span>
+                        </div>
+                    }
                 </div>
-            }
+
+                <!-- Docs Status -->
+                <div class="bg-[#0d141c] rounded-lg p-4">
+                    <div class="flex items-center gap-2 mb-3">
+                        <span class="material-symbols-outlined text-primary text-lg">description</span>
+                        <span class="text-white text-sm font-medium">Documentation</span>
+                    </div>
+                    @if (_project.Documents.Any())
+                    {
+                        <div class="flex items-center gap-2">
+                            <span class="material-symbols-outlined text-green-400 text-sm">check_circle</span>
+                            <span class="text-white text-sm">@_project.Documents.Count files</span>
+                        </div>
+                        <div class="text-[#9dadb9] text-xs mt-1">
+                            @string.Join(", ", _project.Documents.OrderBy(d => d.SortOrder).Take(3).Select(d => d.FileName))
+                            @if (_project.Documents.Count > 3)
+                            {
+                                <span>...</span>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="flex items-center gap-2 text-[#9dadb9]">
+                            <span class="material-symbols-outlined text-sm">info</span>
+                            <span class="text-sm">No docs</span>
+                        </div>
+                    }
+                </div>
+            </div>
         </div>
 
         <!-- Danger Zone -->
@@ -210,9 +203,6 @@
     private string? _errorMessage;
     private string? _successMessage;
     private bool _saving;
-    private bool _uploadingDemo;
-    private bool _uploadingDocs;
-    private IBrowserFile? _pendingDemoFile;
 
     protected override async Task OnInitializedAsync()
     {
@@ -230,19 +220,6 @@
             _description = _project.Description;
             _selectedStatus = _project.Status;
         }
-    }
-
-    private void OnDemoFileSelected(InputFileChangeEventArgs e)
-    {
-        _errorMessage = null;
-        var file = e.File;
-        if (file.Size > 50 * 1024 * 1024)
-        {
-            _errorMessage = "Demo ZIP must be under 50MB.";
-            _pendingDemoFile = null;
-            return;
-        }
-        _pendingDemoFile = file;
     }
 
     private async Task SaveProject()
@@ -265,49 +242,13 @@
                 var request = new CreateProjectRequest(_name, _description, _type);
                 var project = await ProjectStorage.CreateProjectAsync(request);
 
-                // Upload demo if selected during creation
-                if (_pendingDemoFile != null)
-                {
-                    _uploadingDemo = true;
-                    StateHasChanged();
-
-                    using var stream = _pendingDemoFile.OpenReadStream(50 * 1024 * 1024);
-                    var result = await ProjectStorage.UploadDemoAsync(project.Id, stream);
-                    if (!result.Success)
-                    {
-                        _errorMessage = result.ErrorMessage;
-                    }
-                    _uploadingDemo = false;
-                }
-
                 _successMessage = "Project created successfully!";
-                Navigation.NavigateTo($"/projects/{project.Id}");
+                Navigation.NavigateTo($"/projects/{project.Id}/files");
             }
             else
             {
                 var request = new UpdateProjectRequest(Name: _name, Description: _description, Type: _type);
                 _project = await ProjectStorage.UpdateProjectAsync(ProjectId!.Value, request);
-
-                // Upload demo if new file selected
-                if (_pendingDemoFile != null)
-                {
-                    _uploadingDemo = true;
-                    StateHasChanged();
-
-                    using var stream = _pendingDemoFile.OpenReadStream(50 * 1024 * 1024);
-                    var result = await ProjectStorage.UploadDemoAsync(ProjectId!.Value, stream);
-                    if (result.Success)
-                    {
-                        _project = await ProjectStorage.GetProjectByIdAsync(ProjectId!.Value);
-                    }
-                    else
-                    {
-                        _errorMessage = result.ErrorMessage;
-                    }
-                    _uploadingDemo = false;
-                    _pendingDemoFile = null;
-                }
-
                 _successMessage = "Project updated successfully!";
             }
         }
@@ -327,74 +268,17 @@
         {
             _project = await ProjectStorage.SetProjectStatusAsync(ProjectId!.Value, _selectedStatus);
             _successMessage = $"Status updated to {_selectedStatus}";
-        }
-        catch (Exception ex)
-        {
-            _errorMessage = ex.Message;
-        }
-    }
 
-    private async Task UploadThumbnail(InputFileChangeEventArgs e)
-    {
-        _errorMessage = null;
-        _successMessage = null;
-
-        var file = e.File;
-        if (file.Size > 2 * 1024 * 1024)
-        {
-            _errorMessage = "Thumbnail must be under 2MB.";
-            return;
-        }
-
-        try
-        {
-            using var stream = file.OpenReadStream(2 * 1024 * 1024);
-            await ProjectStorage.UploadThumbnailAsync(ProjectId!.Value, file.Name, stream);
-            _project = await ProjectStorage.GetProjectByIdAsync(ProjectId!.Value);
-            _successMessage = "Thumbnail uploaded!";
-        }
-        catch (Exception ex)
-        {
-            _errorMessage = ex.Message;
-        }
-    }
-
-    private async Task UploadDocs(InputFileChangeEventArgs e)
-    {
-        _errorMessage = null;
-        _successMessage = null;
-        _uploadingDocs = true;
-
-        var file = e.File;
-        if (file.Size > 10 * 1024 * 1024)
-        {
-            _errorMessage = "Docs ZIP must be under 10MB.";
-            _uploadingDocs = false;
-            return;
-        }
-
-        try
-        {
-            using var stream = file.OpenReadStream(10 * 1024 * 1024);
-            var result = await ProjectStorage.UploadDocsAsync(ProjectId!.Value, stream);
-
-            if (result.Success)
+            // Generate index entry when project goes Live
+            if (_selectedStatus == ProjectStatus.Live)
             {
-                _project = await ProjectStorage.GetProjectByIdAsync(ProjectId!.Value);
-                _successMessage = $"Documentation uploaded! {result.FileCount} files.";
-            }
-            else
-            {
-                _errorMessage = result.ErrorMessage;
+                await ProjectIndexService.GenerateEntryAsync(ProjectId!.Value);
+                _successMessage += " Index entry generated.";
             }
         }
         catch (Exception ex)
         {
             _errorMessage = ex.Message;
-        }
-        finally
-        {
-            _uploadingDocs = false;
         }
     }
 

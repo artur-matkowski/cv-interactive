@@ -3,6 +3,16 @@ using CvInteractive.Web.Data.Entities;
 namespace CvInteractive.Web.Services;
 
 /// <summary>
+/// Information about a processed file during upload.
+/// </summary>
+public record ProcessedFileInfo(
+    string RelativePath,
+    string FileName,
+    long SizeBytes,
+    ProjectFileStatus Status,
+    string? StatusReason);
+
+/// <summary>
 /// Service for managing project storage including demos, thumbnails, and documentation.
 /// </summary>
 public interface IProjectStorageService
@@ -66,6 +76,16 @@ public interface IProjectStorageService
     /// Validates a demo ZIP archive without extracting it.
     /// </summary>
     DemoValidationResult ValidateDemoZip(Stream zipContent);
+
+    /// <summary>
+    /// Gets all project files with optional type filter.
+    /// </summary>
+    Task<IReadOnlyList<ProjectFile>> GetProjectFilesAsync(int projectId, ProjectFileType? filter = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes a specific project file.
+    /// </summary>
+    Task DeleteFileAsync(int projectId, int fileId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -92,6 +112,11 @@ public record DemoUploadResult(
     int Version,
     long SizeBytes,
     int FileCount,
+    Guid UploadBatchId = default,
+    int AcceptedCount = 0,
+    int RejectedCount = 0,
+    int SkippedCount = 0,
+    IReadOnlyList<ProcessedFileInfo>? ProcessedFiles = null,
     string? ErrorMessage = null);
 
 /// <summary>
@@ -101,6 +126,11 @@ public record DocsUploadResult(
     bool Success,
     int FileCount,
     IReadOnlyList<string> FileNames,
+    Guid UploadBatchId = default,
+    int AcceptedCount = 0,
+    int RejectedCount = 0,
+    int SkippedCount = 0,
+    IReadOnlyList<ProcessedFileInfo>? ProcessedFiles = null,
     string? ErrorMessage = null);
 
 /// <summary>
@@ -110,7 +140,8 @@ public record DemoValidationResult(
     bool IsValid,
     IReadOnlyList<string> Errors,
     IReadOnlyList<string> Files,
-    long TotalSizeBytes);
+    long TotalSizeBytes,
+    string? RootPrefix = null);
 
 /// <summary>
 /// Exception thrown when project storage operations fail.
