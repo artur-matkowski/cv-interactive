@@ -1,15 +1,20 @@
 using System.Runtime.CompilerServices;
 using System.Text;
+using CvInteractive.Web.Services.Conversation;
 
 namespace CvInteractive.Web.Services;
 
 /// <summary>
-/// Orchestrates chat interactions with demo control capabilities.
+/// Orchestrates chat interactions with demo control and phase management.
 /// </summary>
 public class ChatOrchestrator : IChatOrchestrator
 {
     private readonly IChatService _chatService;
     private readonly IProjectContextService _contextService;
+    private readonly IConversationStateService _conversationState;
+    private readonly IPhasedContextBuilder _phasedContextBuilder;
+    private readonly IPhaseDetectorService _phaseDetector;
+    private readonly ISummaryService _summaryService;
     private readonly IActionParser _actionParser;
     private readonly ILogger<ChatOrchestrator> _logger;
 
@@ -19,13 +24,91 @@ public class ChatOrchestrator : IChatOrchestrator
     public ChatOrchestrator(
         IChatService chatService,
         IProjectContextService contextService,
+        IConversationStateService conversationState,
+        IPhasedContextBuilder phasedContextBuilder,
+        IPhaseDetectorService phaseDetector,
+        ISummaryService summaryService,
         IActionParser actionParser,
         ILogger<ChatOrchestrator> logger)
     {
         _chatService = chatService;
         _contextService = contextService;
+        _conversationState = conversationState;
+        _phasedContextBuilder = phasedContextBuilder;
+        _phaseDetector = phaseDetector;
+        _summaryService = summaryService;
         _actionParser = actionParser;
         _logger = logger;
+    }
+
+    public async IAsyncEnumerable<OrchestratedChunk> ProcessStreamAsync(
+        string sessionId,
+        string userMessage,
+        OrchestratorContext context,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        _logger.LogDebug(
+            "Starting session-based chat. Session: {SessionId}, Slug: {Slug}",
+            sessionId, context.Slug);
+
+        // Get or create conversation state
+        var state = _conversationState.GetOrCreate(sessionId);
+
+        // Add user message
+        _conversationState.AddUserMessage(sessionId, userMessage);
+
+        // Build phase-appropriate context
+        var phasedContext = await _phasedContextBuilder.BuildContextAsync(
+            state, context.DemoState, cancellationToken);
+
+        var configuration = new ChatConfiguration
+        {
+            SystemPrompt = phasedContext.SystemPrompt,
+            ContextDocuments = phasedContext.ContextDocuments
+        };
+
+        var callerContext = new ChatCallerContext
+        {
+            Slug = context.Slug,
+            UseDynamicConfig = true
+        };
+
+        // Get messages for LLM
+        var messages = state.GetChatMessages();
+
+        // Track full response for state update
+        var fullResponse = new StringBuilder();
+
+        // Stream and process response
+        await foreach (var chunk in ProcessResponseStreamAsync(
+            messages, configuration, callerContext, cancellationToken))
+        {
+            if (chunk.Type == OrchestratedChunkType.Text && chunk.Text != null)
+            {
+                fullResponse.Append(chunk.Text);
+            }
+            yield return chunk;
+        }
+
+        // Store assistant response
+        var responseText = fullResponse.ToString();
+        _conversationState.AddAssistantMessage(sessionId, responseText);
+
+        // Check for phase transition
+        var transition = _phaseDetector.DetectTransition(responseText);
+        if (transition != null && transition.TargetProjectId.HasValue)
+        {
+            await HandlePhaseTransitionAsync(sessionId, state, transition, cancellationToken);
+
+            // Emit project selected event
+            yield return new OrchestratedChunk(
+                OrchestratedChunkType.ProjectSelected,
+                ProjectId: transition.TargetProjectId.Value);
+        }
+
+        yield return new OrchestratedChunk(OrchestratedChunkType.Complete);
+
+        _logger.LogDebug("Session-based chat completed for {SessionId}", sessionId);
     }
 
     public async IAsyncEnumerable<OrchestratedChunk> ProcessStreamAsync(
@@ -34,11 +117,11 @@ public class ChatOrchestrator : IChatOrchestrator
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         _logger.LogDebug(
-            "Starting orchestrated chat. ProjectId: {ProjectId}, Slug: {Slug}",
+            "Starting legacy chat. ProjectId: {ProjectId}, Slug: {Slug}",
             context.ProjectId, context.Slug);
 
-        // Build configuration with project context
-        var configuration = await BuildConfigurationAsync(context, cancellationToken);
+        // Build configuration with project context (legacy flow)
+        var configuration = await BuildLegacyConfigurationAsync(context, cancellationToken);
 
         var callerContext = new ChatCallerContext
         {
@@ -46,6 +129,23 @@ public class ChatOrchestrator : IChatOrchestrator
             UseDynamicConfig = true
         };
 
+        await foreach (var chunk in ProcessResponseStreamAsync(
+            messages, configuration, callerContext, cancellationToken))
+        {
+            yield return chunk;
+        }
+
+        yield return new OrchestratedChunk(OrchestratedChunkType.Complete);
+
+        _logger.LogDebug("Legacy chat completed");
+    }
+
+    private async IAsyncEnumerable<OrchestratedChunk> ProcessResponseStreamAsync(
+        IReadOnlyList<ChatMessage> messages,
+        ChatConfiguration configuration,
+        ChatCallerContext callerContext,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
         // Buffer for accumulating text to check for partial actions
         var textBuffer = new StringBuilder();
 
@@ -60,8 +160,12 @@ public class ChatOrchestrator : IChatOrchestrator
         {
             textBuffer.Append(chunk);
 
-            // Check for partial actions - if we might be in the middle of one, keep buffering
-            if (_actionParser.HasPartialAction(textBuffer.ToString()))
+            // Emit raw chunk for debugging (before any processing)
+            yield return new OrchestratedChunk(OrchestratedChunkType.RawText, Text: chunk);
+
+            // Check for partial actions or project markers - if we might be in the middle of one, keep buffering
+            if (_actionParser.HasPartialAction(textBuffer.ToString()) ||
+                _phaseDetector.HasPartialMarker(textBuffer.ToString()))
             {
                 continue;
             }
@@ -70,40 +174,9 @@ public class ChatOrchestrator : IChatOrchestrator
             var bufferText = textBuffer.ToString();
             textBuffer.Clear();
 
-            while (!string.IsNullOrEmpty(bufferText))
+            await foreach (var processedChunk in ProcessBufferedTextAsync(bufferText, cancellationToken))
             {
-                var parseResult = _actionParser.Parse(bufferText);
-
-                // Yield text before action (if any)
-                if (!string.IsNullOrEmpty(parseResult.TextBeforeAction))
-                {
-                    yield return new OrchestratedChunk(
-                        OrchestratedChunkType.Text,
-                        Text: parseResult.TextBeforeAction);
-                }
-
-                // Handle action (if found)
-                if (parseResult.Action != null)
-                {
-                    _logger.LogDebug(
-                        "Processing action: {Type}",
-                        parseResult.Action.Type);
-
-                    // First, signal to show the indicator
-                    yield return new OrchestratedChunk(
-                        OrchestratedChunkType.ShowIndicator,
-                        Action: parseResult.Action);
-
-                    // Wait for indicator duration
-                    await Task.Delay(IndicatorDelayMs, cancellationToken);
-
-                    // Then signal to execute the action
-                    yield return new OrchestratedChunk(
-                        OrchestratedChunkType.ExecuteAction,
-                        Action: parseResult.Action);
-                }
-
-                bufferText = parseResult.RemainingText;
+                yield return processedChunk;
             }
         }
 
@@ -111,44 +184,99 @@ public class ChatOrchestrator : IChatOrchestrator
         if (textBuffer.Length > 0)
         {
             var remaining = textBuffer.ToString();
+            await foreach (var finalChunk in ProcessBufferedTextAsync(remaining, cancellationToken))
+            {
+                yield return finalChunk;
+            }
+        }
+    }
 
-            // One final parse in case there's a complete action
-            var finalParse = _actionParser.Parse(remaining);
+    private async IAsyncEnumerable<OrchestratedChunk> ProcessBufferedTextAsync(
+        string bufferText,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        while (!string.IsNullOrEmpty(bufferText))
+        {
+            // First check for project markers and strip them
+            var cleanedText = _phaseDetector.StripMarker(bufferText);
+            var hadMarker = cleanedText.Length != bufferText.Length;
+            bufferText = cleanedText;
 
-            if (!string.IsNullOrEmpty(finalParse.TextBeforeAction))
+            if (string.IsNullOrEmpty(bufferText))
+            {
+                break;
+            }
+
+            var parseResult = _actionParser.Parse(bufferText);
+
+            // Yield text before action (if any)
+            if (!string.IsNullOrEmpty(parseResult.TextBeforeAction))
             {
                 yield return new OrchestratedChunk(
                     OrchestratedChunkType.Text,
-                    Text: finalParse.TextBeforeAction);
+                    Text: parseResult.TextBeforeAction);
             }
 
-            if (finalParse.Action != null)
+            // Handle demo action (if found and not a project selection)
+            if (parseResult.Action != null && parseResult.Action.Type != DemoActionType.SelectProject)
             {
+                _logger.LogDebug(
+                    "Processing action: {Type}",
+                    parseResult.Action.Type);
+
+                // First, signal to show the indicator
                 yield return new OrchestratedChunk(
                     OrchestratedChunkType.ShowIndicator,
-                    Action: finalParse.Action);
+                    Action: parseResult.Action);
 
+                // Wait for indicator duration
                 await Task.Delay(IndicatorDelayMs, cancellationToken);
 
+                // Then signal to execute the action
                 yield return new OrchestratedChunk(
                     OrchestratedChunkType.ExecuteAction,
-                    Action: finalParse.Action);
+                    Action: parseResult.Action);
             }
 
-            if (!string.IsNullOrEmpty(finalParse.RemainingText))
+            bufferText = parseResult.RemainingText;
+        }
+    }
+
+    private async Task HandlePhaseTransitionAsync(
+        string sessionId,
+        ConversationState state,
+        PhaseTransition transition,
+        CancellationToken cancellationToken)
+    {
+        _logger.LogInformation(
+            "Phase transition for session {SessionId}: {OldPhase} -> {NewPhase}, ProjectId: {ProjectId}",
+            sessionId, state.CurrentPhase, transition.NewPhase, transition.TargetProjectId);
+
+        // If switching from an existing project, create checkpoint and summarize
+        if (state.CurrentPhase != ConversationPhase.Index && state.SelectedProjectId.HasValue)
+        {
+            var checkpointIndex = state.LastCheckpoint?.MessageIndex ?? 0;
+            var currentIndex = state.Messages.Count;
+
+            if (currentIndex > checkpointIndex)
             {
-                yield return new OrchestratedChunk(
-                    OrchestratedChunkType.Text,
-                    Text: finalParse.RemainingText);
+                // Summarize the conversation segment
+                var summary = await _summaryService.SummarizeAsync(
+                    state.Messages, checkpointIndex, currentIndex, cancellationToken);
+
+                // Create checkpoint and potentially rewind
+                _conversationState.CreateCheckpoint(sessionId);
             }
         }
 
-        yield return new OrchestratedChunk(OrchestratedChunkType.Complete);
+        // Transition to new phase
+        _conversationState.TransitionPhase(sessionId, transition.NewPhase, transition.TargetProjectId);
 
-        _logger.LogDebug("Orchestrated chat completed");
+        // Create checkpoint at the new state
+        _conversationState.CreateCheckpoint(sessionId);
     }
 
-    private async Task<ChatConfiguration> BuildConfigurationAsync(
+    private async Task<ChatConfiguration> BuildLegacyConfigurationAsync(
         OrchestratorContext context,
         CancellationToken cancellationToken)
     {
@@ -165,9 +293,7 @@ public class ChatOrchestrator : IChatOrchestrator
             configuration.ContextDocuments = projectContext;
         }
 
-        // The system prompt with demo control instructions will be handled
-        // by DynamicChatService loading from database and we append the
-        // demo control instructions here
+        // Add demo control instructions
         var demoInstructions = _contextService.GetDemoControlInstructions();
         configuration.SystemPrompt = demoInstructions;
 

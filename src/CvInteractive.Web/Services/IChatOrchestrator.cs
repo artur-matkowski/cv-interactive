@@ -7,7 +7,17 @@ namespace CvInteractive.Web.Services;
 public interface IChatOrchestrator
 {
     /// <summary>
-    /// Processes a chat request, yielding text chunks and action commands.
+    /// Processes a chat request using session-based conversation state.
+    /// Handles phase transitions and context management automatically.
+    /// </summary>
+    IAsyncEnumerable<OrchestratedChunk> ProcessStreamAsync(
+        string sessionId,
+        string userMessage,
+        OrchestratorContext context,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Processes a chat request with explicit messages (legacy/admin preview).
     /// </summary>
     IAsyncEnumerable<OrchestratedChunk> ProcessStreamAsync(
         IReadOnlyList<ChatMessage> messages,
@@ -29,7 +39,8 @@ public record OrchestratorContext(
 public record OrchestratedChunk(
     OrchestratedChunkType Type,
     string? Text = null,
-    DemoAction? Action = null);
+    DemoAction? Action = null,
+    int? ProjectId = null);
 
 /// <summary>
 /// Types of chunks in the orchestrated stream.
@@ -52,6 +63,11 @@ public enum OrchestratedChunkType
     ExecuteAction,
 
     /// <summary>
+    /// A project has been selected - triggers demo load.
+    /// </summary>
+    ProjectSelected,
+
+    /// <summary>
     /// Stream has completed.
     /// </summary>
     Complete,
@@ -59,5 +75,10 @@ public enum OrchestratedChunkType
     /// <summary>
     /// An error occurred during processing.
     /// </summary>
-    Error
+    Error,
+
+    /// <summary>
+    /// Raw LLM output before any processing (for debugging).
+    /// </summary>
+    RawText
 }
