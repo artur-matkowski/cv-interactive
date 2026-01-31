@@ -1,0 +1,240 @@
+@using CvInteractive.Web.Services
+@inject IChatOrchestrator Orchestrator
+@inject IDemoStateService DemoStateService
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="flex flex-col h-full">
+    <!-- Chat Header -->
+    <div class="px-4 py-3 border-b border-[#283239]">
+        <h3 class="text-white font-semibold">AI Assistant</h3>
+        @if (!string.IsNullOrEmpty(ProjectName))
+        {
+            <p class="text-xs text-[#9dadb9]">@ProjectName</p>
+        }
+    </div>
+
+    <!-- Chat Messages -->
+    <div @ref="_messagesContainer" class="flex-1 overflow-y-auto p-4 space-y-4">
+        @foreach (var message in _messages)
+        {
+            <div class="@(message.Role == ChatRole.User ? "flex justify-end" : "flex justify-start")">
+                <div class="@GetMessageClasses(message.Role) max-w-[85%] rounded-lg px-4 py-2">
+                    @if (message.Role == ChatRole.Assistant)
+                    {
+                        <div class="prose prose-invert prose-sm max-w-none">
+                            @((MarkupString)FormatMessage(message.Content))
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-sm whitespace-pre-wrap">@message.Content</p>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (_isStreaming)
+        {
+            <div class="flex justify-start">
+                <div class="bg-[#1c2529] text-white max-w-[85%] rounded-lg px-4 py-2">
+                    <div class="prose prose-invert prose-sm max-w-none">
+                        @((MarkupString)FormatMessage(_streamingContent))
+                    </div>
+                    <span class="inline-block w-2 h-4 bg-primary animate-pulse ml-1"></span>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Chat Input -->
+    <div class="p-4 border-t border-[#283239]">
+        <form @onsubmit="SendMessage" @onsubmit:preventDefault>
+            <div class="flex gap-2">
+                <input
+                    @bind="_userInput"
+                    @bind:event="oninput"
+                    type="text"
+                    placeholder="Ask about this project..."
+                    disabled="@_isStreaming"
+                    class="flex-1 bg-[#1c2529] border border-[#283239] rounded-lg px-4 py-2 text-white placeholder-[#9dadb9] text-sm focus:outline-none focus:border-primary disabled:opacity-50" />
+                <button
+                    type="submit"
+                    disabled="@(string.IsNullOrWhiteSpace(_userInput) || _isStreaming)"
+                    class="bg-primary hover:bg-primary/90 disabled:bg-primary/50 disabled:cursor-not-allowed text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors">
+                    @if (_isStreaming)
+                    {
+                        <span class="material-symbols-outlined text-lg animate-spin">sync</span>
+                    }
+                    else
+                    {
+                        <span class="material-symbols-outlined text-lg">send</span>
+                    }
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int? ProjectId { get; set; }
+
+    [Parameter]
+    public string? Slug { get; set; }
+
+    [Parameter]
+    public string? ProjectName { get; set; }
+
+    [Parameter]
+    public string SessionId { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<DemoAction> OnActionRequested { get; set; }
+
+    private ElementReference _messagesContainer;
+    private readonly List<ChatMessage> _messages = [];
+    private string _userInput = string.Empty;
+    private string _streamingContent = string.Empty;
+    private bool _isStreaming;
+    private CancellationTokenSource? _streamCts;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await ScrollToBottom();
+        }
+    }
+
+    private async Task SendMessage()
+    {
+        if (string.IsNullOrWhiteSpace(_userInput) || _isStreaming)
+            return;
+
+        var userMessage = _userInput.Trim();
+        _userInput = string.Empty;
+
+        // Add user message
+        _messages.Add(new ChatMessage(ChatRole.User, userMessage));
+        _isStreaming = true;
+        _streamingContent = string.Empty;
+        StateHasChanged();
+
+        await ScrollToBottom();
+
+        // Cancel any existing stream
+        _streamCts?.Cancel();
+        _streamCts = new CancellationTokenSource();
+
+        try
+        {
+            var demoState = DemoStateService.GetState(SessionId);
+
+            var context = new OrchestratorContext(
+                ProjectId: ProjectId,
+                Slug: Slug,
+                DemoState: demoState);
+
+            await foreach (var chunk in Orchestrator.ProcessStreamAsync(_messages, context, _streamCts.Token))
+            {
+                switch (chunk.Type)
+                {
+                    case OrchestratedChunkType.Text:
+                        _streamingContent += chunk.Text;
+                        StateHasChanged();
+                        await ScrollToBottom();
+                        break;
+
+                    case OrchestratedChunkType.ShowIndicator:
+                        if (chunk.Action != null && OnActionRequested.HasDelegate)
+                        {
+                            // Show indicator action with a flag
+                            await OnActionRequested.InvokeAsync(chunk.Action with
+                            {
+                                Parameters = new Dictionary<string, string>(chunk.Action.Parameters)
+                                {
+                                    ["__showIndicator"] = "true"
+                                }
+                            });
+                        }
+                        break;
+
+                    case OrchestratedChunkType.ExecuteAction:
+                        if (chunk.Action != null && OnActionRequested.HasDelegate)
+                        {
+                            await OnActionRequested.InvokeAsync(chunk.Action);
+                        }
+                        break;
+
+                    case OrchestratedChunkType.Complete:
+                        // Finalize the assistant message
+                        if (!string.IsNullOrEmpty(_streamingContent))
+                        {
+                            _messages.Add(new ChatMessage(ChatRole.Assistant, _streamingContent));
+                        }
+                        break;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Stream was cancelled
+        }
+        catch (Exception ex)
+        {
+            _streamingContent = $"Sorry, I encountered an error: {ex.Message}";
+            _messages.Add(new ChatMessage(ChatRole.Assistant, _streamingContent));
+        }
+        finally
+        {
+            _isStreaming = false;
+            _streamingContent = string.Empty;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ScrollToBottom()
+    {
+        await Task.Yield();
+        await JS.InvokeVoidAsync("eval", "document.querySelector('[data-chat-messages]')?.scrollTo({ top: 999999, behavior: 'smooth' })");
+    }
+
+    private static string GetMessageClasses(ChatRole role)
+    {
+        return role switch
+        {
+            ChatRole.User => "bg-primary text-white",
+            ChatRole.Assistant => "bg-[#1c2529] text-white",
+            _ => "bg-[#1c2529] text-white"
+        };
+    }
+
+    private static string FormatMessage(string content)
+    {
+        // Simple markdown-like formatting
+        // Convert **bold** to <strong>
+        content = System.Text.RegularExpressions.Regex.Replace(
+            content, @"\*\*(.+?)\*\*", "<strong>$1</strong>");
+
+        // Convert *italic* to <em>
+        content = System.Text.RegularExpressions.Regex.Replace(
+            content, @"\*(.+?)\*", "<em>$1</em>");
+
+        // Convert `code` to <code>
+        content = System.Text.RegularExpressions.Regex.Replace(
+            content, @"`(.+?)`", "<code class=\"bg-[#283239] px-1 rounded\">$1</code>");
+
+        // Convert newlines to <br>
+        content = content.Replace("\n", "<br>");
+
+        return content;
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _streamCts?.Cancel();
+        _streamCts?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

@@ -1,0 +1,204 @@
+@using CvInteractive.Web.Services
+@inject IJSRuntime JS
+@inject IDemoStateService DemoStateService
+@implements IAsyncDisposable
+
+<div class="relative h-full">
+    @if (string.IsNullOrEmpty(DemoUrl))
+    {
+        <div class="flex items-center justify-center h-full">
+            <p class="text-[#9dadb9] text-sm italic">No demo available</p>
+        </div>
+    }
+    else
+    {
+        <!-- Demo iframe -->
+        <iframe
+            @ref="_iframeRef"
+            src="@DemoUrl"
+            sandbox="allow-scripts allow-same-origin allow-forms"
+            class="w-full h-full border-0"
+            title="Project Demo">
+        </iframe>
+
+        <!-- Action indicator overlay -->
+        @if (_showIndicator && !string.IsNullOrEmpty(_indicatorSelector))
+        {
+            <div class="absolute inset-0 pointer-events-none z-10">
+                <div class="demo-action-indicator"></div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int? ProjectId { get; set; }
+
+    [Parameter]
+    public int DemoVersion { get; set; }
+
+    [Parameter]
+    public string SessionId { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> OnUserAction { get; set; }
+
+    [Parameter]
+    public EventCallback<string> OnNavigation { get; set; }
+
+    private ElementReference _iframeRef;
+    private DotNetObjectReference<DemoPanel>? _dotNetRef;
+    private bool _controllerInitialized;
+    private bool _showIndicator;
+    private string? _indicatorSelector;
+
+    private string? DemoUrl => ProjectId.HasValue
+        ? $"/demos/{ProjectId}/index.html?v={DemoVersion}"
+        : null;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !string.IsNullOrEmpty(DemoUrl))
+        {
+            await InitializeController();
+        }
+    }
+
+    private async Task InitializeController()
+    {
+        if (_controllerInitialized) return;
+
+        _dotNetRef = DotNetObjectReference.Create(this);
+
+        await JS.InvokeVoidAsync("DemoController.initialize", _iframeRef, _dotNetRef);
+        _controllerInitialized = true;
+    }
+
+    public async Task ExecuteActionAsync(DemoAction action)
+    {
+        if (!_controllerInitialized) return;
+
+        // Check if this is a show indicator request
+        if (action.GetParameter("__showIndicator") == "true")
+        {
+            var selector = action.GetParameter("selector");
+            await ShowIndicatorAsync(selector);
+            return;
+        }
+
+        // Execute the actual action
+        switch (action.Type)
+        {
+            case DemoActionType.Click:
+                await JS.InvokeVoidAsync("DemoController.click", action.GetParameter("selector"));
+                break;
+
+            case DemoActionType.Navigate:
+                await JS.InvokeVoidAsync("DemoController.navigate", action.GetParameter("url"));
+                break;
+
+            case DemoActionType.Scroll:
+                await JS.InvokeVoidAsync("DemoController.scroll", action.GetParameter("selector"));
+                break;
+
+            case DemoActionType.Highlight:
+                var duration = int.TryParse(action.GetParameter("duration"), out var d) ? d : 2000;
+                await JS.InvokeVoidAsync("DemoController.highlight", action.GetParameter("selector"), duration);
+                break;
+
+            case DemoActionType.Wait:
+                var ms = int.TryParse(action.GetParameter("ms"), out var m) ? m : 1000;
+                await Task.Delay(Math.Min(ms, 5000));
+                break;
+        }
+
+        // Hide indicator after action executes
+        await HideIndicatorAsync();
+    }
+
+    private async Task ShowIndicatorAsync(string? selector)
+    {
+        if (string.IsNullOrEmpty(selector)) return;
+
+        _indicatorSelector = selector;
+        _showIndicator = true;
+        StateHasChanged();
+
+        await JS.InvokeVoidAsync("DemoController.showIndicator", selector);
+    }
+
+    private async Task HideIndicatorAsync()
+    {
+        _showIndicator = false;
+        _indicatorSelector = null;
+        StateHasChanged();
+
+        await JS.InvokeVoidAsync("DemoController.hideIndicator");
+    }
+
+    [JSInvokable]
+    public void OnBridgeReady(object data)
+    {
+        // Demo bridge is ready
+        DemoStateService.UpdateUrl(SessionId, "index.html");
+    }
+
+    [JSInvokable]
+    public async Task OnUserClick(object data)
+    {
+        // Record user click
+        var json = System.Text.Json.JsonSerializer.Serialize(data);
+        var dict = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(json);
+
+        if (dict != null && dict.TryGetValue("selector", out var selector))
+        {
+            var action = $"clicked {selector}";
+            DemoStateService.RecordUserAction(SessionId, action);
+
+            if (OnUserAction.HasDelegate)
+            {
+                await OnUserAction.InvokeAsync(action);
+            }
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnDemoNavigation(object data)
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(data);
+        var dict = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(json);
+
+        if (dict != null && dict.TryGetValue("url", out var url))
+        {
+            var urlStr = url?.ToString() ?? "index.html";
+            DemoStateService.UpdateUrl(SessionId, urlStr);
+
+            if (OnNavigation.HasDelegate)
+            {
+                await OnNavigation.InvokeAsync(urlStr);
+            }
+        }
+    }
+
+    [JSInvokable]
+    public void OnCommandResult(object data)
+    {
+        // Command result received - can log or handle errors
+    }
+
+    [JSInvokable]
+    public void OnStateReport(object data)
+    {
+        // State report received
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_controllerInitialized)
+        {
+            await JS.InvokeVoidAsync("DemoController.dispose");
+        }
+        _dotNetRef?.Dispose();
+    }
+}

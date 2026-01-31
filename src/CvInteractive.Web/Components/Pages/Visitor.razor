@@ -1,8 +1,13 @@
 @page "/{Slug}"
+@using CvInteractive.Web.Components.Visitor
+@using CvInteractive.Web.Data.Entities
+@using CvInteractive.Web.Services
 @inject ISlugService SlugService
+@inject IVisitorSlugService VisitorSlugService
+@inject IProjectStorageService ProjectStorage
 @inject NavigationManager Navigation
 
-<PageTitle>Portfolio - CV-Interactive</PageTitle>
+<PageTitle>@(_project?.Name ?? "Portfolio") - CV-Interactive</PageTitle>
 
 @if (_isLoading)
 {
@@ -25,7 +30,13 @@ else if (_isValid)
                         <path d="M4 42.4379C4 42.4379 14.0962 36.0744 24 41.1692C35.0664 46.8624 44 42.2078 44 42.2078L44 7.01134C44 7.01134 35.068 11.6577 24.0031 5.96913C14.0971 0.876274 4 7.27094 4 7.27094L4 42.4379Z" fill="currentColor"></path>
                     </svg>
                 </div>
-                <h2 class="text-white text-lg font-bold leading-tight tracking-[-0.015em]">CV-Interactive</h2>
+                <h2 class="text-white text-lg font-bold leading-tight tracking-[-0.015em]">
+                    @(_project?.Name ?? "CV-Interactive")
+                </h2>
+                @if (_project != null)
+                {
+                    <span class="text-[#9dadb9] text-sm">@_project.Type</span>
+                }
             </div>
         </header>
 
@@ -33,16 +44,36 @@ else if (_isValid)
         <main class="flex flex-1 overflow-hidden">
             <!-- Left Panel: AI Chat (40%) -->
             <aside class="w-[40%] flex flex-col border-r border-[#283239] bg-[#111518]">
-                <div class="flex-1 flex items-center justify-center">
-                    <p class="text-[#9dadb9] text-sm italic">Chat will appear here</p>
-                </div>
+                <ChatPanel
+                    ProjectId="_project?.Id"
+                    Slug="@Slug"
+                    ProjectName="@_project?.Name"
+                    SessionId="@_sessionId"
+                    OnActionRequested="HandleActionRequested" />
             </aside>
 
             <!-- Right Panel: Demo (60%) -->
             <section class="w-[60%] flex flex-col bg-background-dark">
-                <div class="flex-1 flex items-center justify-center">
-                    <p class="text-[#9dadb9] text-sm italic">Demo will appear here</p>
-                </div>
+                @if (_project?.DemoPath != null)
+                {
+                    <DemoPanel
+                        @ref="_demoPanel"
+                        ProjectId="@_project.Id"
+                        DemoVersion="@_project.DemoVersion"
+                        SessionId="@_sessionId"
+                        OnUserAction="HandleUserAction"
+                        OnNavigation="HandleNavigation" />
+                }
+                else
+                {
+                    <div class="flex-1 flex items-center justify-center">
+                        <div class="text-center">
+                            <span class="material-symbols-outlined text-4xl text-[#9dadb9] mb-2">web_asset_off</span>
+                            <p class="text-[#9dadb9] text-sm">Demo not available yet</p>
+                            <p class="text-[#9dadb9] text-xs mt-1">Chat with the AI to learn about this project</p>
+                        </div>
+                    </div>
+                }
             </section>
         </main>
 
@@ -53,6 +84,10 @@ else if (_isValid)
                     <span class="size-2 rounded-full bg-green-500"></span>
                     <span>Online</span>
                 </div>
+                @if (!string.IsNullOrEmpty(_currentDemoUrl))
+                {
+                    <span class="text-[#9dadb9]/50">@_currentDemoUrl</span>
+                }
             </div>
             <div class="flex items-center gap-4">
                 <span>Visitor: @Slug</span>
@@ -61,15 +96,25 @@ else if (_isValid)
     </div>
 }
 
+<!-- Include demo controller JS -->
+<script src="/js/demo-controller.js"></script>
+
 @code {
     [Parameter]
     public string Slug { get; set; } = string.Empty;
 
     private bool _isLoading = true;
     private bool _isValid;
+    private Project? _project;
+    private DemoPanel? _demoPanel;
+    private string _sessionId = string.Empty;
+    private string _currentDemoUrl = "index.html";
 
     protected override async Task OnInitializedAsync()
     {
+        // Generate session ID for state tracking
+        _sessionId = $"{Slug}-{Guid.NewGuid():N}";
+
         var result = await SlugService.ValidateAndConsumeEntryAsync(Slug);
 
         if (!result.IsValid)
@@ -78,7 +123,35 @@ else if (_isValid)
             return;
         }
 
+        // Load project if slug is associated with one
+        var visitorSlug = await VisitorSlugService.GetSlugAsync(Slug);
+        if (visitorSlug?.ProjectId != null)
+        {
+            _project = await ProjectStorage.GetProjectByIdAsync(visitorSlug.ProjectId.Value);
+        }
+
         _isValid = true;
         _isLoading = false;
+    }
+
+    private async Task HandleActionRequested(DemoAction action)
+    {
+        if (_demoPanel != null)
+        {
+            await _demoPanel.ExecuteActionAsync(action);
+        }
+    }
+
+    private Task HandleUserAction(string action)
+    {
+        // User performed an action in the demo
+        return Task.CompletedTask;
+    }
+
+    private Task HandleNavigation(string url)
+    {
+        _currentDemoUrl = url;
+        StateHasChanged();
+        return Task.CompletedTask;
     }
 }
