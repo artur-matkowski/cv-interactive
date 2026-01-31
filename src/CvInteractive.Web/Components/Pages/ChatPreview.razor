@@ -319,6 +319,7 @@
         <div class="border-t border-[#29374a] p-3 bg-[#0d141c]">
             <form @onsubmit="SendMessage" class="flex gap-2">
                 <input
+                    @ref="_inputElement"
                     type="text"
                     @bind="_userInput"
                     @bind:event="oninput"
@@ -387,6 +388,7 @@
     private string? _errorMessage;
     private CancellationTokenSource? _cts;
     private ElementReference _messagesContainer;
+    private ElementReference _inputElement;
 
     // Session state
     private string _sessionId = Guid.NewGuid().ToString("N");
@@ -591,6 +593,19 @@
             _cts?.Dispose();
             _cts = null;
             StateHasChanged();
+            await FocusInputAsync();
+        }
+    }
+
+    private async Task FocusInputAsync()
+    {
+        try
+        {
+            await _inputElement.FocusAsync();
+        }
+        catch
+        {
+            // Element may not be rendered yet
         }
     }
 
