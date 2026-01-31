@@ -9,6 +9,7 @@
 - [Roadmap](roadmap.md): Feature sequencing after skeleton
 - [Features Index](features/INDEX.md): All features with priorities
 - [UI/UX Handoff](UI-UX-HANDOFF.md): Curated prompt for UI/UX agent
+- [Documentation Agent Handoff](DOCUMENTATION-AGENT-HANDOFF.md): Guide for creating portfolio project documentation
 
 ## Status
 
