@@ -76,8 +76,9 @@ public class ChatOrchestrator : IChatOrchestrator
         // Get messages for LLM
         var messages = state.GetChatMessages();
 
-        // Track full response for state update
+        // Track full response for state update and detected project
         var fullResponse = new StringBuilder();
+        int? detectedProjectId = null;
 
         // Stream and process response
         await foreach (var chunk in ProcessResponseStreamAsync(
@@ -87,6 +88,11 @@ public class ChatOrchestrator : IChatOrchestrator
             {
                 fullResponse.Append(chunk.Text);
             }
+            else if (chunk.Type == OrchestratedChunkType.ProjectSelected && chunk.ProjectId.HasValue)
+            {
+                // Track project selection for phase transition handling
+                detectedProjectId = chunk.ProjectId.Value;
+            }
             yield return chunk;
         }
 
@@ -94,16 +100,11 @@ public class ChatOrchestrator : IChatOrchestrator
         var responseText = fullResponse.ToString();
         _conversationState.AddAssistantMessage(sessionId, responseText);
 
-        // Check for phase transition
-        var transition = _phaseDetector.DetectTransition(responseText);
-        if (transition != null && transition.TargetProjectId.HasValue)
+        // Handle phase transition if project was selected
+        if (detectedProjectId.HasValue)
         {
+            var transition = new PhaseTransition(ConversationPhase.ProjectSelected, detectedProjectId.Value);
             await HandlePhaseTransitionAsync(sessionId, state, transition, cancellationToken);
-
-            // Emit project selected event
-            yield return new OrchestratedChunk(
-                OrchestratedChunkType.ProjectSelected,
-                ProjectId: transition.TargetProjectId.Value);
         }
 
         yield return new OrchestratedChunk(OrchestratedChunkType.Complete);
@@ -197,9 +198,18 @@ public class ChatOrchestrator : IChatOrchestrator
     {
         while (!string.IsNullOrEmpty(bufferText))
         {
-            // First check for project markers and strip them
+            // Detect project marker BEFORE stripping (so we can emit ProjectSelected)
+            var transition = _phaseDetector.DetectTransition(bufferText);
+            if (transition?.TargetProjectId != null)
+            {
+                _logger.LogDebug("Detected project marker in stream: {ProjectId}", transition.TargetProjectId);
+                yield return new OrchestratedChunk(
+                    OrchestratedChunkType.ProjectSelected,
+                    ProjectId: transition.TargetProjectId);
+            }
+
+            // Strip the marker from displayed text
             var cleanedText = _phaseDetector.StripMarker(bufferText);
-            var hadMarker = cleanedText.Length != bufferText.Length;
             bufferText = cleanedText;
 
             if (string.IsNullOrEmpty(bufferText))
