@@ -72,7 +72,7 @@
                             @foreach (var action in _actionLog.TakeLast(10))
                             {
                                 <div class="text-xs font-mono">
-                                    <span class="text-primary">@action.Type</span>
+                                    <span class="@GetActionTypeClass(action.Type)">@GetActionDisplayName(action.Type)</span>
                                     <span class="text-[#9dadb9] text-[10px]">@FormatActionParams(action)</span>
                                 </div>
                             }
@@ -291,14 +291,25 @@
                     @* Show action indicator if this message triggered actions *@
                     @if (message.Actions.Count > 0)
                     {
-                        <div class="flex justify-start pl-4">
-                            <div class="bg-primary/10 border border-primary/20 rounded-lg px-2 py-1 text-xs">
-                                <span class="text-primary font-medium">Actions:</span>
-                                @foreach (var action in message.Actions)
-                                {
-                                    <span class="ml-1.5 text-[#9dadb9]">@action.Type</span>
-                                }
-                            </div>
+                        <div class="flex justify-start pl-4 flex-wrap gap-1">
+                            @foreach (var action in message.Actions)
+                            {
+                                <div class="@GetActionIndicatorClass(action.Type) rounded-lg px-2 py-1 text-xs inline-flex items-center">
+                                    <span class="font-medium @GetActionTypeClass(action.Type)">@GetActionDisplayName(action.Type)</span>
+                                    @if (action.Type == DemoActionType.SelectProject)
+                                    {
+                                        <span class="ml-1.5 text-[#9dadb9]">id=@action.GetParameter("id")</span>
+                                    }
+                                    else if (!string.IsNullOrEmpty(action.GetParameter("selector")))
+                                    {
+                                        <span class="ml-1.5 text-[#9dadb9]">@action.GetParameter("selector")</span>
+                                    }
+                                    else if (!string.IsNullOrEmpty(action.GetParameter("url")))
+                                    {
+                                        <span class="ml-1.5 text-[#9dadb9]">@action.GetParameter("url")</span>
+                                    }
+                                </div>
+                            }
                         </div>
                     }
                 }
@@ -543,6 +554,13 @@
                     case OrchestratedChunkType.ProjectSelected:
                         if (chunk.ProjectId.HasValue)
                         {
+                            // Add PROJECT marker to logs
+                            var projectAction = new DemoAction(
+                                DemoActionType.SelectProject,
+                                new Dictionary<string, string> { ["id"] = chunk.ProjectId.Value.ToString() });
+                            _actionLog.Add(projectAction);
+                            assistantMessage.Actions.Add(projectAction);
+
                             // Load full project entity for demo panel
                             _selectedProject = await ProjectStorage.GetProjectByIdAsync(chunk.ProjectId.Value);
                             _selectedProjectName = _selectedProject?.Name;
@@ -662,9 +680,31 @@
         _ => "bg-[#29374a] text-[#9dadb9]"
     };
 
+    private static string GetActionTypeClass(DemoActionType type) => type switch
+    {
+        DemoActionType.SelectProject => "text-green-400",
+        _ => "text-primary"
+    };
+
+    private static string GetActionIndicatorClass(DemoActionType type) => type switch
+    {
+        DemoActionType.SelectProject => "bg-green-500/10 border border-green-500/20",
+        _ => "bg-primary/10 border border-primary/20"
+    };
+
+    private static string GetActionDisplayName(DemoActionType type) => type switch
+    {
+        DemoActionType.SelectProject => "PROJECT",
+        _ => type.ToString().ToUpperInvariant()
+    };
+
     private static string FormatActionParams(DemoAction action)
     {
         var parts = new List<string>();
+
+        var id = action.GetParameter("id");
+        if (!string.IsNullOrEmpty(id))
+            parts.Add($"id={id}");
 
         var selector = action.GetParameter("selector");
         if (!string.IsNullOrEmpty(selector))
