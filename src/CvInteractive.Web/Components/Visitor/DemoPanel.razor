@@ -54,7 +54,7 @@
     private string? _indicatorSelector;
 
     private string? DemoUrl => ProjectId.HasValue
-        ? $"/demos/{ProjectId}/index.html?v={DemoVersion}"
+        ? $"/demos/{ProjectId}/demo/index.html?v={DemoVersion}"
         : null;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

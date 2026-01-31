@@ -2,12 +2,14 @@
 @using CvInteractive.Web.Components.Visitor
 @using CvInteractive.Web.Data.Entities
 @using CvInteractive.Web.Services
+@using CvInteractive.Web.Services.Conversation
 @inject ISlugService SlugService
 @inject IVisitorSlugService VisitorSlugService
 @inject IProjectStorageService ProjectStorage
+@inject IConversationStateService ConversationState
 @inject NavigationManager Navigation
 
-<PageTitle>@(_project?.Name ?? "Portfolio") - CV-Interactive</PageTitle>
+<PageTitle>@GetPageTitle() - CV-Interactive</PageTitle>
 
 @if (_isLoading)
 {
@@ -31,7 +33,7 @@ else if (_isValid)
                     </svg>
                 </div>
                 <h2 class="text-white text-lg font-bold leading-tight tracking-[-0.015em]">
-                    @(_project?.Name ?? "CV-Interactive")
+                    @(_project?.Name ?? "CV-Interactive Portfolio")
                 </h2>
                 @if (_project != null)
                 {
@@ -49,7 +51,8 @@ else if (_isValid)
                     Slug="@Slug"
                     ProjectName="@_project?.Name"
                     SessionId="@_sessionId"
-                    OnActionRequested="HandleActionRequested" />
+                    OnActionRequested="HandleActionRequested"
+                    OnProjectSelected="HandleProjectSelected" />
             </aside>
 
             <!-- Right Panel: Demo (60%) -->
@@ -66,11 +69,20 @@ else if (_isValid)
                 }
                 else
                 {
+                    <!-- Placeholder when no project is selected (Index phase) -->
                     <div class="flex-1 flex items-center justify-center">
-                        <div class="text-center">
-                            <span class="material-symbols-outlined text-4xl text-[#9dadb9] mb-2">web_asset_off</span>
-                            <p class="text-[#9dadb9] text-sm">Demo not available yet</p>
-                            <p class="text-[#9dadb9] text-xs mt-1">Chat with the AI to learn about this project</p>
+                        <div class="text-center max-w-md">
+                            <span class="material-symbols-outlined text-6xl text-primary/50 mb-4">explore</span>
+                            <h3 class="text-white text-xl font-semibold mb-2">Welcome to the Portfolio</h3>
+                            <p class="text-[#9dadb9] text-sm mb-4">
+                                Chat with the AI assistant to explore available projects.
+                                Tell it what interests you, and it will guide you through interactive demos.
+                            </p>
+                            <div class="flex flex-wrap gap-2 justify-center text-xs text-[#9dadb9]/70">
+                                <span class="px-2 py-1 rounded bg-[#1c2529]">Web Apps</span>
+                                <span class="px-2 py-1 rounded bg-[#1c2529]">Data Visualization</span>
+                                <span class="px-2 py-1 rounded bg-[#1c2529]">DevOps Tools</span>
+                            </div>
                         </div>
                     </div>
                 }
@@ -84,9 +96,13 @@ else if (_isValid)
                     <span class="size-2 rounded-full bg-green-500"></span>
                     <span>Online</span>
                 </div>
-                @if (!string.IsNullOrEmpty(_currentDemoUrl))
+                @if (!string.IsNullOrEmpty(_currentDemoUrl) && _project != null)
                 {
                     <span class="text-[#9dadb9]/50">@_currentDemoUrl</span>
+                }
+                else if (_project == null)
+                {
+                    <span class="text-[#9dadb9]/50">Browsing Projects</span>
                 }
             </div>
             <div class="flex items-center gap-4">
@@ -109,6 +125,7 @@ else if (_isValid)
     private DemoPanel? _demoPanel;
     private string _sessionId = string.Empty;
     private string _currentDemoUrl = "index.html";
+    private bool _isLoadingProject;
 
     protected override async Task OnInitializedAsync()
     {
@@ -123,15 +140,55 @@ else if (_isValid)
             return;
         }
 
-        // Load project if slug is associated with one
+        // Check if slug has an initial project associated (optional now)
         var visitorSlug = await VisitorSlugService.GetSlugAsync(Slug);
         if (visitorSlug?.ProjectId != null)
         {
             _project = await ProjectStorage.GetProjectByIdAsync(visitorSlug.ProjectId.Value);
+
+            // Initialize conversation state with the project
+            if (_project != null)
+            {
+                ConversationState.TransitionPhase(_sessionId, ConversationPhase.ProjectSelected, _project.Id);
+            }
         }
+        // If no project associated, start in Index phase (default)
 
         _isValid = true;
         _isLoading = false;
+    }
+
+    private string GetPageTitle()
+    {
+        if (_project != null)
+            return _project.Name;
+
+        return "Portfolio";
+    }
+
+    private async Task HandleProjectSelected(int projectId)
+    {
+        if (_isLoadingProject)
+            return;
+
+        _isLoadingProject = true;
+        StateHasChanged();
+
+        try
+        {
+            // Load the selected project
+            var project = await ProjectStorage.GetProjectByIdAsync(projectId);
+            if (project != null)
+            {
+                _project = project;
+                _currentDemoUrl = "index.html";
+                StateHasChanged();
+            }
+        }
+        finally
+        {
+            _isLoadingProject = false;
+        }
     }
 
     private async Task HandleActionRequested(DemoAction action)
@@ -144,13 +201,26 @@ else if (_isValid)
 
     private Task HandleUserAction(string action)
     {
-        // User performed an action in the demo
+        // User performed an action in the demo - transition to Exploring phase
+        var state = ConversationState.Get(_sessionId);
+        if (state?.CurrentPhase == ConversationPhase.ProjectSelected)
+        {
+            ConversationState.TransitionPhase(_sessionId, ConversationPhase.Exploring, state.SelectedProjectId);
+        }
         return Task.CompletedTask;
     }
 
     private Task HandleNavigation(string url)
     {
         _currentDemoUrl = url;
+
+        // Transition to Exploring phase on navigation
+        var state = ConversationState.Get(_sessionId);
+        if (state?.CurrentPhase == ConversationPhase.ProjectSelected)
+        {
+            ConversationState.TransitionPhase(_sessionId, ConversationPhase.Exploring, state.SelectedProjectId);
+        }
+
         StateHasChanged();
         return Task.CompletedTask;
     }
