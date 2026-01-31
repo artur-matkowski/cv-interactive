@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @attribute [Authorize]
+@inject NavigationManager NavigationManager
 
 <AuthorizeView>
     <Authorized>
@@ -20,31 +21,43 @@
                 <nav class="flex-1 p-4">
                     <ul class="space-y-1">
                         <li>
-                            <a href="/" class="flex items-center gap-3 px-3 py-2 rounded-lg text-white bg-[#1b2734] hover:bg-[#1b2734]">
+                            <a href="/" class="@GetNavClass("/")">
                                 <span class="material-symbols-outlined text-xl">dashboard</span>
                                 <span>Dashboard</span>
                             </a>
                         </li>
                         <li>
-                            <a href="/chat-preview" class="flex items-center gap-3 px-3 py-2 rounded-lg text-[#9dadb9] hover:bg-[#1b2734] hover:text-white">
+                            <a href="/projects" class="@GetNavClass("/projects")">
+                                <span class="material-symbols-outlined text-xl">folder_open</span>
+                                <span>Projects</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/slugs" class="@GetNavClass("/slugs")">
+                                <span class="material-symbols-outlined text-xl">link</span>
+                                <span>Visitor Slugs</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/chat-preview" class="@GetNavClass("/chat-preview")">
                                 <span class="material-symbols-outlined text-xl">chat</span>
                                 <span>Chat Preview</span>
                             </a>
                         </li>
                         <li>
-                            <a href="/llm-settings" class="flex items-center gap-3 px-3 py-2 rounded-lg text-[#9dadb9] hover:bg-[#1b2734] hover:text-white">
+                            <a href="/llm-settings" class="@GetNavClass("/llm-settings")">
                                 <span class="material-symbols-outlined text-xl">smart_toy</span>
                                 <span>LLM Settings</span>
                             </a>
                         </li>
                         <li>
-                            <a href="/usage" class="flex items-center gap-3 px-3 py-2 rounded-lg text-[#9dadb9] hover:bg-[#1b2734] hover:text-white">
+                            <a href="/usage" class="@GetNavClass("/usage")">
                                 <span class="material-symbols-outlined text-xl">analytics</span>
                                 <span>Usage</span>
                             </a>
                         </li>
                         <li>
-                            <a href="/change-password" class="flex items-center gap-3 px-3 py-2 rounded-lg text-[#9dadb9] hover:bg-[#1b2734] hover:text-white">
+                            <a href="/change-password" class="@GetNavClass("/change-password")">
                                 <span class="material-symbols-outlined text-xl">key</span>
                                 <span>Change Password</span>
                             </a>
@@ -84,3 +97,19 @@
     <a href="" class="reload">Reload</a>
     <a class="dismiss">X</a>
 </div>
+
+@code {
+    private string GetNavClass(string href)
+    {
+        var relativePath = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        var currentPath = "/" + relativePath.Split('?')[0].Split('#')[0];
+
+        bool isActive = href == "/"
+            ? currentPath == "/"
+            : currentPath.StartsWith(href, StringComparison.OrdinalIgnoreCase);
+
+        return isActive
+            ? "flex items-center gap-3 px-3 py-2 rounded-lg text-white bg-[#1b2734]"
+            : "flex items-center gap-3 px-3 py-2 rounded-lg text-[#9dadb9] hover:bg-[#1b2734] hover:text-white";
+    }
+}
