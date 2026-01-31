@@ -67,6 +67,10 @@ namespace CvInteractive.Web.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ApiKey")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<int>("DefaultMaxTokens")
                         .HasColumnType("integer")
                         .HasColumnName("default_max_tokens");
@@ -86,6 +90,10 @@ namespace CvInteractive.Web.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("model");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("SystemPrompt")
                         .IsRequired()

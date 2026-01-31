@@ -1,7 +1,6 @@
 using CvInteractive.Web.Data;
 using CvInteractive.Web.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace CvInteractive.Web.Services;
 
@@ -11,16 +10,13 @@ namespace CvInteractive.Web.Services;
 public class LlmConfigService : ILlmConfigService
 {
     private readonly AppDbContext _dbContext;
-    private readonly ChatSettings _envSettings;
     private readonly ILogger<LlmConfigService> _logger;
 
     public LlmConfigService(
         AppDbContext dbContext,
-        IOptions<ChatSettings> envSettings,
         ILogger<LlmConfigService> logger)
     {
         _dbContext = dbContext;
-        _envSettings = envSettings.Value;
         _logger = logger;
     }
 
@@ -60,6 +56,8 @@ public class LlmConfigService : ILlmConfigService
         }
         else
         {
+            existing.Provider = config.Provider;
+            existing.ApiKey = config.ApiKey;
             existing.Endpoint = config.Endpoint;
             existing.Model = config.Model;
             existing.SystemPrompt = config.SystemPrompt;
@@ -80,23 +78,25 @@ public class LlmConfigService : ILlmConfigService
 
         var dbConfig = await GetConfigurationAsync(cancellationToken);
 
-        // Database config provides endpoint, model, and timeout
-        // API key always comes from environment/config (never stored in DB)
         var settings = new ChatSettings
         {
             Endpoint = dbConfig.Endpoint,
             Model = dbConfig.Model,
             TimeoutSeconds = dbConfig.TimeoutSeconds,
-            ApiKey = _envSettings.ApiKey
+            ApiKey = dbConfig.ApiKey
         };
 
         if (string.IsNullOrEmpty(settings.ApiKey))
         {
-            _logger.LogWarning("No API key configured. LLM requests will fail.");
+            var provider = LlmProviderCatalog.GetProvider(dbConfig.Provider);
+            if (provider?.RequiresApiKey == true)
+            {
+                _logger.LogWarning("No API key configured for provider {Provider}. LLM requests will fail.", dbConfig.Provider);
+            }
         }
 
-        _logger.LogTrace("Effective chat settings built. Endpoint: {Endpoint}, Model: {Model}",
-            settings.Endpoint, settings.Model);
+        _logger.LogTrace("Effective chat settings built. Provider: {Provider}, Endpoint: {Endpoint}, Model: {Model}",
+            dbConfig.Provider, settings.Endpoint, settings.Model);
 
         return settings;
     }

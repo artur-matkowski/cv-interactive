@@ -79,9 +79,14 @@ public class DynamicChatService : IChatService
                 var dbConfig = await _configService.GetConfigurationAsync(cancellationToken);
                 var globalDocs = await _documentStorage.GetAllDocumentsAsContextAsync(cancellationToken);
 
+                // Use passed-in system prompt if provided, fall back to db config
+                var systemPrompt = !string.IsNullOrWhiteSpace(configuration.SystemPrompt)
+                    ? configuration.SystemPrompt
+                    : dbConfig.SystemPrompt;
+
                 effectiveConfig = new ChatConfiguration
                 {
-                    SystemPrompt = dbConfig.SystemPrompt,
+                    SystemPrompt = systemPrompt,
                     ContextDocuments = CombineContextDocuments(globalDocs, configuration.ContextDocuments),
                     MaxTokens = configuration.MaxTokens > 0 ? configuration.MaxTokens : dbConfig.DefaultMaxTokens,
                     Temperature = configuration.Temperature > 0 ? configuration.Temperature : dbConfig.DefaultTemperature

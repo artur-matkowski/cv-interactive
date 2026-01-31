@@ -9,6 +9,16 @@ public class LlmConfiguration
     public int Id { get; set; }
 
     /// <summary>
+    /// The provider identifier (e.g., "groq", "cerebras", "custom").
+    /// </summary>
+    public string Provider { get; set; } = "groq";
+
+    /// <summary>
+    /// The API key for the LLM provider.
+    /// </summary>
+    public string ApiKey { get; set; } = string.Empty;
+
+    /// <summary>
     /// The API endpoint URL for the LLM provider.
     /// </summary>
     public string Endpoint { get; set; } = "https://api.groq.com/openai/v1";

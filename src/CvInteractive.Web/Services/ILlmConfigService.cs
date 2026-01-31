@@ -19,7 +19,6 @@ public interface ILlmConfigService
 
     /// <summary>
     /// Gets the effective ChatSettings based on current configuration.
-    /// This merges database config with environment overrides (e.g., API key from env).
     /// </summary>
     Task<ChatSettings> GetEffectiveChatSettingsAsync(CancellationToken cancellationToken = default);
 }
