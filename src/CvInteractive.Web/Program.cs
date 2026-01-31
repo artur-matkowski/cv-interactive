@@ -6,6 +6,7 @@ using CvInteractive.Web.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,7 +44,10 @@ builder.Services.AddRazorComponents()
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<PasswordHasher<AdminUser>>();
 builder.Services.AddScoped<IAuthService, AuthService>();
-builder.Services.AddSingleton<ISlugService, InMemorySlugService>();
+
+// Add slug services (database-backed replaces in-memory)
+builder.Services.AddScoped<IVisitorSlugService, VisitorSlugService>();
+builder.Services.AddScoped<ISlugService>(sp => sp.GetRequiredService<IVisitorSlugService>());
 
 // Add LLM configuration and usage services
 builder.Services.AddScoped<ILlmConfigService, LlmConfigService>();
@@ -53,10 +57,26 @@ builder.Services.AddScoped<ILlmUsageService, LlmUsageService>();
 builder.Services.Configure<DocumentStorageSettings>(builder.Configuration.GetSection(DocumentStorageSettings.SectionName));
 builder.Services.AddSingleton<IDocumentStorageService, DocumentStorageService>();
 
+// Add project storage service
+builder.Services.Configure<ProjectStorageSettings>(builder.Configuration.GetSection(ProjectStorageSettings.SectionName));
+builder.Services.AddScoped<IProjectStorageService, ProjectStorageService>();
+
+// Add project context service
+builder.Services.AddScoped<IProjectContextService, ProjectContextService>();
+
+// Add demo state service (singleton for cross-request state)
+builder.Services.AddSingleton<IDemoStateService, DemoStateService>();
+
+// Add action parser
+builder.Services.AddSingleton<IActionParser, MarkdownActionParser>();
+
 // Add chat service with dynamic configuration
 builder.Services.Configure<ChatSettings>(builder.Configuration.GetSection(ChatSettings.SectionName));
 builder.Services.AddHttpClient("LlmApi");
 builder.Services.AddScoped<IChatService, DynamicChatService>();
+
+// Add chat orchestrator
+builder.Services.AddScoped<IChatOrchestrator, ChatOrchestrator>();
 
 var app = builder.Build();
 
@@ -78,6 +98,30 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+
+// Serve project demos from /demos/{slug}/
+var projectsPath = Path.Combine(builder.Environment.ContentRootPath, "data", "projects");
+if (!Directory.Exists(projectsPath))
+{
+    Directory.CreateDirectory(projectsPath);
+    logger.LogInformation("Created projects directory: {Path}", projectsPath);
+}
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(projectsPath),
+    RequestPath = "/demos",
+    OnPrepareResponse = ctx =>
+    {
+        // Security headers for demo iframes
+        ctx.Context.Response.Headers.Append("X-Frame-Options", "SAMEORIGIN");
+        ctx.Context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
+
+        // Cache demo files for 1 hour
+        ctx.Context.Response.Headers.Append("Cache-Control", "public, max-age=3600");
+    }
+});
+
 app.UseAntiforgery();
 
 app.UseAuthentication();
