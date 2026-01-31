@@ -1,0 +1,328 @@
+@page "/slugs"
+@layout AdminLayout
+@attribute [Authorize]
+@using CvInteractive.Web.Data.Entities
+@using CvInteractive.Web.Services
+@inject IVisitorSlugService SlugService
+@inject IProjectStorageService ProjectStorage
+
+<PageTitle>Visitor Slugs - CV-Interactive</PageTitle>
+
+<div class="p-8">
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-white mb-1">Visitor Slugs</h1>
+            <p class="text-[#9dadb9] text-sm">Manage access links for visitors</p>
+        </div>
+        <button @onclick="() => _showCreateForm = true"
+            class="flex items-center gap-2 bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+            <span class="material-symbols-outlined text-lg">add</span>
+            New Slug
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <div class="@(_isError ? "bg-red-500/20 border-red-500/50 text-red-400" : "bg-green-500/20 border-green-500/50 text-green-400") border px-4 py-3 rounded-lg mb-6">
+            @_message
+        </div>
+    }
+
+    <!-- Create Form -->
+    @if (_showCreateForm)
+    {
+        <div class="bg-[#1c2529] rounded-lg border border-[#283239] p-6 mb-6">
+            <h2 class="text-lg font-semibold text-white mb-4">Create New Slug</h2>
+
+            <div class="grid gap-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[#9dadb9] text-sm mb-1">Slug Value *</label>
+                        <div class="flex items-center">
+                            <span class="text-[#9dadb9] text-sm mr-1">/</span>
+                            <input @bind="_newSlugValue" type="text" placeholder="linkedin-2024"
+                                class="flex-1 bg-[#0d141c] border border-[#283239] rounded-lg px-3 py-2 text-white placeholder-[#9dadb9] text-sm focus:outline-none focus:border-primary" />
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[#9dadb9] text-sm mb-1">Entry Limit *</label>
+                        <input @bind="_newEntryLimit" type="number" min="1" placeholder="10"
+                            class="w-full bg-[#0d141c] border border-[#283239] rounded-lg px-3 py-2 text-white placeholder-[#9dadb9] text-sm focus:outline-none focus:border-primary" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[#9dadb9] text-sm mb-1">Project (optional)</label>
+                        <select @bind="_newProjectId"
+                            class="w-full bg-[#0d141c] border border-[#283239] rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-primary">
+                            <option value="">No specific project</option>
+                            @foreach (var project in _projects)
+                            {
+                                <option value="@project.Id">@project.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[#9dadb9] text-sm mb-1">Label (optional)</label>
+                        <input @bind="_newLabel" type="text" placeholder="LinkedIn Campaign"
+                            class="w-full bg-[#0d141c] border border-[#283239] rounded-lg px-3 py-2 text-white placeholder-[#9dadb9] text-sm focus:outline-none focus:border-primary" />
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[#9dadb9] text-sm mb-1">Expires At (optional)</label>
+                    <input @bind="_newExpiresAt" type="datetime-local"
+                        class="w-full bg-[#0d141c] border border-[#283239] rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-primary" />
+                </div>
+
+                <div class="flex gap-2">
+                    <button @onclick="CreateSlug"
+                        class="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                        Create Slug
+                    </button>
+                    <button @onclick="() => _showCreateForm = false"
+                        class="bg-[#283239] hover:bg-[#3a4a59] text-white px-4 py-2 rounded-lg text-sm transition-colors">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Slugs List -->
+    @if (_loading)
+    {
+        <div class="flex items-center justify-center py-12">
+            <div class="flex items-center gap-3">
+                <div class="size-2 bg-primary rounded-full animate-bounce"></div>
+                <div class="size-2 bg-primary rounded-full animate-bounce [animation-delay:0.2s]"></div>
+                <div class="size-2 bg-primary rounded-full animate-bounce [animation-delay:0.4s]"></div>
+            </div>
+        </div>
+    }
+    else if (_slugs.Count == 0)
+    {
+        <div class="bg-[#1c2529] rounded-lg border border-[#283239] p-8 text-center">
+            <span class="material-symbols-outlined text-4xl text-[#9dadb9] mb-2">link_off</span>
+            <p class="text-[#9dadb9]">No slugs yet</p>
+            <p class="text-[#9dadb9] text-sm mt-1">Create a slug to share access with visitors</p>
+        </div>
+    }
+    else
+    {
+        <div class="bg-[#1c2529] rounded-lg border border-[#283239] overflow-hidden">
+            <table class="w-full">
+                <thead class="border-b border-[#283239]">
+                    <tr class="text-left text-[#9dadb9] text-sm">
+                        <th class="px-4 py-3 font-medium">Slug</th>
+                        <th class="px-4 py-3 font-medium">Project</th>
+                        <th class="px-4 py-3 font-medium">Usage</th>
+                        <th class="px-4 py-3 font-medium">Status</th>
+                        <th class="px-4 py-3 font-medium">Expires</th>
+                        <th class="px-4 py-3 font-medium">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var slug in _slugs)
+                    {
+                        <tr class="border-b border-[#283239] last:border-0 hover:bg-[#0d141c]/50">
+                            <td class="px-4 py-3">
+                                <div class="flex items-center gap-2">
+                                    <code class="text-primary text-sm">/@slug.Value</code>
+                                    <button @onclick="() => CopySlugUrl(slug.Value)" title="Copy URL"
+                                        class="text-[#9dadb9] hover:text-white">
+                                        <span class="material-symbols-outlined text-sm">content_copy</span>
+                                    </button>
+                                </div>
+                                @if (!string.IsNullOrEmpty(slug.Label))
+                                {
+                                    <p class="text-[#9dadb9] text-xs mt-1">@slug.Label</p>
+                                }
+                            </td>
+                            <td class="px-4 py-3 text-white text-sm">
+                                @(slug.Project?.Name ?? "—")
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-24 h-2 bg-[#283239] rounded-full overflow-hidden">
+                                        <div class="h-full bg-primary rounded-full" style="width: @(GetUsagePercent(slug))%"></div>
+                                    </div>
+                                    <span class="text-[#9dadb9] text-xs">@slug.EntriesUsed/@slug.EntryLimit</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-3">
+                                @if (!slug.IsActive)
+                                {
+                                    <span class="bg-gray-500/20 text-gray-400 px-2 py-1 rounded text-xs">Inactive</span>
+                                }
+                                else if (slug.IsExpired)
+                                {
+                                    <span class="bg-red-500/20 text-red-400 px-2 py-1 rounded text-xs">Expired</span>
+                                }
+                                else if (slug.IsExhausted)
+                                {
+                                    <span class="bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded text-xs">Exhausted</span>
+                                }
+                                else
+                                {
+                                    <span class="bg-green-500/20 text-green-400 px-2 py-1 rounded text-xs">Active</span>
+                                }
+                            </td>
+                            <td class="px-4 py-3 text-[#9dadb9] text-sm">
+                                @(slug.ExpiresAt?.ToString("MMM d, yyyy") ?? "Never")
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="flex items-center gap-2">
+                                    <button @onclick="() => ToggleActive(slug)" title="@(slug.IsActive ? "Deactivate" : "Activate")"
+                                        class="text-[#9dadb9] hover:text-white">
+                                        <span class="material-symbols-outlined text-lg">@(slug.IsActive ? "pause" : "play_arrow")</span>
+                                    </button>
+                                    <button @onclick="() => ResetUsage(slug)" title="Reset usage"
+                                        class="text-[#9dadb9] hover:text-white">
+                                        <span class="material-symbols-outlined text-lg">restart_alt</span>
+                                    </button>
+                                    <button @onclick="() => DeleteSlug(slug)" title="Delete"
+                                        class="text-red-400 hover:text-red-300">
+                                        <span class="material-symbols-outlined text-lg">delete</span>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private List<VisitorSlug> _slugs = [];
+    private List<Project> _projects = [];
+    private bool _loading = true;
+    private bool _showCreateForm;
+
+    private string _newSlugValue = "";
+    private int _newEntryLimit = 10;
+    private int? _newProjectId;
+    private string _newLabel = "";
+    private DateTime? _newExpiresAt;
+
+    private string? _message;
+    private bool _isError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _slugs = (await SlugService.ListSlugsAsync()).ToList();
+        _projects = (await ProjectStorage.ListProjectsAsync()).ToList();
+        _loading = false;
+    }
+
+    private async Task CreateSlug()
+    {
+        _message = null;
+
+        if (string.IsNullOrWhiteSpace(_newSlugValue))
+        {
+            _message = "Slug value is required.";
+            _isError = true;
+            return;
+        }
+
+        try
+        {
+            var request = new CreateVisitorSlugRequest(
+                _newSlugValue,
+                _newEntryLimit,
+                _newProjectId,
+                string.IsNullOrWhiteSpace(_newLabel) ? null : _newLabel,
+                _newExpiresAt?.ToUniversalTime());
+
+            await SlugService.CreateSlugAsync(request);
+
+            // Reset form
+            _newSlugValue = "";
+            _newEntryLimit = 10;
+            _newProjectId = null;
+            _newLabel = "";
+            _newExpiresAt = null;
+            _showCreateForm = false;
+
+            _message = "Slug created successfully!";
+            _isError = false;
+
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+            _isError = true;
+        }
+    }
+
+    private async Task ToggleActive(VisitorSlug slug)
+    {
+        try
+        {
+            await SlugService.UpdateSlugAsync(slug.Id, new UpdateVisitorSlugRequest(IsActive: !slug.IsActive));
+            await LoadData();
+            _message = slug.IsActive ? "Slug deactivated." : "Slug activated.";
+            _isError = false;
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+            _isError = true;
+        }
+    }
+
+    private async Task ResetUsage(VisitorSlug slug)
+    {
+        try
+        {
+            await SlugService.ResetUsageAsync(slug.Id);
+            await LoadData();
+            _message = "Usage reset successfully!";
+            _isError = false;
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+            _isError = true;
+        }
+    }
+
+    private async Task DeleteSlug(VisitorSlug slug)
+    {
+        try
+        {
+            await SlugService.DeleteSlugAsync(slug.Id);
+            await LoadData();
+            _message = "Slug deleted.";
+            _isError = false;
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+            _isError = true;
+        }
+    }
+
+    private void CopySlugUrl(string slugValue)
+    {
+        // In a real app, would use JS interop to copy to clipboard
+        _message = $"Copy this URL: /{slugValue}";
+        _isError = false;
+    }
+
+    private static int GetUsagePercent(VisitorSlug slug)
+    {
+        if (slug.EntryLimit == 0) return 0;
+        return (int)((double)slug.EntriesUsed / slug.EntryLimit * 100);
+    }
+}
