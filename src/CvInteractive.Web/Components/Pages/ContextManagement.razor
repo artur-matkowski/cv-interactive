@@ -1,0 +1,658 @@
+@page "/context-management"
+@layout AdminLayout
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject ISystemPromptService PromptService
+@inject IProjectIndexService IndexService
+@inject IPhasedContextBuilder ContextBuilder
+@inject IConversationStateService ConversationState
+@inject ILogger<ContextManagement> Logger
+@using CvInteractive.Web.Services.Conversation
+
+<PageTitle>Context Management - CV-Interactive</PageTitle>
+
+<div class="p-8">
+    <div class="max-w-6xl">
+        <h1 class="text-2xl font-bold text-white mb-2">Context Management</h1>
+        <p class="text-[#9dadb9] text-sm mb-6">Configure system prompts, manage project index entries, and preview assembled context</p>
+
+        @if (_isLoading)
+        {
+            <div class="flex items-center justify-center h-64">
+                <span class="material-symbols-outlined text-4xl text-primary animate-spin">progress_activity</span>
+            </div>
+        }
+        else
+        {
+            <!-- Section A: System Prompts Editor -->
+            <section class="mb-8">
+                <h2 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-primary">edit_note</span>
+                    System Prompts
+                </h2>
+                <p class="text-[#9dadb9] text-sm mb-4">
+                    Edit the prompts that guide the AI's behavior in different conversation phases.
+                </p>
+
+                <div class="bg-[#0d141c] border border-[#29374a] rounded-lg">
+                    <!-- Tabs -->
+                    <div class="border-b border-[#29374a] flex">
+                        @foreach (var key in PromptKeys.All)
+                        {
+                            <button
+                                @onclick="() => SelectPromptTab(key)"
+                                class="@GetTabClass(key)">
+                                @GetPromptDisplayName(key)
+                            </button>
+                        }
+                    </div>
+
+                    <!-- Tab Content -->
+                    <div class="p-6">
+                        @if (!string.IsNullOrEmpty(_promptSuccessMessage))
+                        {
+                            <div class="bg-green-500/10 border border-green-500/20 rounded-lg p-3 mb-4">
+                                <p class="text-green-400 text-sm">@_promptSuccessMessage</p>
+                            </div>
+                        }
+
+                        @if (!string.IsNullOrEmpty(_promptErrorMessage))
+                        {
+                            <div class="bg-red-500/10 border border-red-500/20 rounded-lg p-3 mb-4">
+                                <p class="text-red-400 text-sm">@_promptErrorMessage</p>
+                            </div>
+                        }
+
+                        <div class="mb-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="text-[#9dadb9] text-sm font-medium">@GetPromptDisplayName(_selectedPromptKey)</label>
+                                @if (_prompts.TryGetValue(_selectedPromptKey, out var promptInfo))
+                                {
+                                    <div class="flex items-center gap-2 text-xs">
+                                        @if (promptInfo.IsDefault)
+                                        {
+                                            <span class="text-[#5a6f82]">Using default</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-[#9dadb9]">Modified @promptInfo.UpdatedAt?.ToLocalTime().ToString("MMM d, yyyy HH:mm")</span>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            <p class="text-[#5a6f82] text-xs mb-2">@GetPromptDescription(_selectedPromptKey)</p>
+                            <textarea
+                                @bind="_editingPromptContent"
+                                @bind:event="oninput"
+                                rows="16"
+                                class="w-full px-3 py-2 bg-[#1b2734] border border-[#29374a] rounded-lg text-white placeholder-[#5a6f82] focus:outline-none focus:border-primary text-sm font-mono resize-none"
+                                disabled="@_isSavingPrompt"></textarea>
+                        </div>
+
+                        <div class="flex items-center justify-between">
+                            <div class="text-xs text-[#5a6f82]">
+                                @if (_selectedPromptKey == PromptKeys.ProjectPhase)
+                                {
+                                    <span>Placeholders: <code class="bg-[#1b2734] px-1 rounded">{ProjectName}</code> <code class="bg-[#1b2734] px-1 rounded">{DemoControlInstructions}</code></span>
+                                }
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <button
+                                    @onclick="ResetToDefault"
+                                    disabled="@(_isSavingPrompt || (_prompts.TryGetValue(_selectedPromptKey, out var p) && p.IsDefault))"
+                                    class="px-4 py-2 text-[#9dadb9] hover:text-white hover:bg-[#29374a] rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-lg">restore</span>
+                                    <span>Reset to Default</span>
+                                </button>
+                                <button
+                                    @onclick="SavePrompt"
+                                    disabled="@_isSavingPrompt"
+                                    class="px-4 py-2 bg-primary hover:bg-primary/90 text-white font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
+                                    @if (_isSavingPrompt)
+                                    {
+                                        <span class="material-symbols-outlined text-lg animate-spin">progress_activity</span>
+                                        <span>Saving...</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="material-symbols-outlined text-lg">save</span>
+                                        <span>Save Prompt</span>
+                                    }
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section B: Project Index Dashboard -->
+            <section class="mb-8">
+                <h2 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-primary">format_list_bulleted</span>
+                    Project Index
+                </h2>
+                <p class="text-[#9dadb9] text-sm mb-4">
+                    LLM-generated summaries used when visitors browse the portfolio. Regenerate to update summaries based on current documentation.
+                </p>
+
+                <div class="bg-[#0d141c] border border-[#29374a] rounded-lg">
+                    @if (!string.IsNullOrEmpty(_indexSuccessMessage))
+                    {
+                        <div class="bg-green-500/10 border border-green-500/20 rounded-lg p-3 m-4">
+                            <p class="text-green-400 text-sm">@_indexSuccessMessage</p>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrEmpty(_indexErrorMessage))
+                    {
+                        <div class="bg-red-500/10 border border-red-500/20 rounded-lg p-3 m-4">
+                            <p class="text-red-400 text-sm">@_indexErrorMessage</p>
+                        </div>
+                    }
+
+                    <!-- Filters and Actions -->
+                    <div class="p-4 border-b border-[#29374a] flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <select
+                                @bind="_indexFilter"
+                                class="bg-[#1b2734] border border-[#29374a] rounded-lg px-3 py-1.5 text-white text-sm focus:outline-none focus:border-primary">
+                                <option value="all">All Projects</option>
+                                <option value="live">Live Only</option>
+                                <option value="draft">Draft Only</option>
+                            </select>
+                        </div>
+                        <button
+                            @onclick="RegenerateAllLive"
+                            disabled="@_isRegenerating"
+                            class="px-4 py-2 bg-primary hover:bg-primary/90 text-white font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
+                            @if (_isRegenerating)
+                            {
+                                <span class="material-symbols-outlined text-lg animate-spin">progress_activity</span>
+                                <span>Regenerating...</span>
+                            }
+                            else
+                            {
+                                <span class="material-symbols-outlined text-lg">autorenew</span>
+                                <span>Regenerate All Live</span>
+                            }
+                        </button>
+                    </div>
+
+                    @if (FilteredIndexEntries.Count == 0)
+                    {
+                        <div class="text-center py-8 text-[#9dadb9]">
+                            <span class="material-symbols-outlined text-4xl mb-2">folder_off</span>
+                            <p>No projects found</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <table class="w-full">
+                            <thead class="bg-[#1b2734] text-[#9dadb9] text-sm">
+                                <tr>
+                                    <th class="px-4 py-3 text-left font-medium">Project</th>
+                                    <th class="px-4 py-3 text-left font-medium">Type</th>
+                                    <th class="px-4 py-3 text-left font-medium">Status</th>
+                                    <th class="px-4 py-3 text-left font-medium">Summary</th>
+                                    <th class="px-4 py-3 text-left font-medium">Generated</th>
+                                    <th class="px-4 py-3 text-right font-medium">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-[#29374a]">
+                                @foreach (var entry in FilteredIndexEntries)
+                                {
+                                    <tr class="hover:bg-[#1b2734]/50">
+                                        <td class="px-4 py-3">
+                                            <span class="text-white text-sm font-medium">@entry.Name</span>
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            <span class="text-[#9dadb9] text-sm">@entry.Type</span>
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            <span class="@GetStatusClass(entry.Status) text-xs px-2 py-1 rounded">@entry.Status</span>
+                                        </td>
+                                        <td class="px-4 py-3 max-w-md">
+                                            @if (entry.HasIndexEntry && !string.IsNullOrEmpty(entry.Summary))
+                                            {
+                                                <p class="text-[#9dadb9] text-sm line-clamp-2" title="@entry.Summary">
+                                                    @TruncateSummary(entry.Summary)
+                                                </p>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-[#5a6f82] text-sm italic">No summary generated</span>
+                                            }
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            @if (entry.GeneratedAt.HasValue)
+                                            {
+                                                <span class="text-[#9dadb9] text-sm">@entry.GeneratedAt.Value.ToLocalTime().ToString("MMM d, yyyy")</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-[#5a6f82] text-sm">-</span>
+                                            }
+                                        </td>
+                                        <td class="px-4 py-3 text-right">
+                                            <div class="flex items-center justify-end gap-2">
+                                                @if (!string.IsNullOrEmpty(entry.Summary))
+                                                {
+                                                    <button
+                                                        @onclick="() => ViewSummary(entry)"
+                                                        class="p-2 text-[#9dadb9] hover:text-white hover:bg-[#29374a] rounded transition-colors"
+                                                        title="View Full Summary">
+                                                        <span class="material-symbols-outlined text-lg">visibility</span>
+                                                    </button>
+                                                }
+                                                <button
+                                                    @onclick="() => RegenerateEntry(entry.Id)"
+                                                    disabled="@(_regeneratingIds.Contains(entry.Id))"
+                                                    class="p-2 text-[#9dadb9] hover:text-primary hover:bg-primary/10 rounded transition-colors disabled:opacity-50"
+                                                    title="Regenerate Summary">
+                                                    <span class="material-symbols-outlined text-lg @(_regeneratingIds.Contains(entry.Id) ? "animate-spin" : "")">
+                                                        @(_regeneratingIds.Contains(entry.Id) ? "progress_activity" : "autorenew")
+                                                    </span>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </section>
+
+            <!-- Section C: Context Preview Tool -->
+            <section>
+                <h2 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-primary">preview</span>
+                    Context Preview
+                </h2>
+                <p class="text-[#9dadb9] text-sm mb-4">
+                    Preview the assembled context that will be sent to the LLM for different phases and projects.
+                </p>
+
+                <div class="bg-[#0d141c] border border-[#29374a] rounded-lg p-6">
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label class="block text-[#9dadb9] text-sm mb-2">Project</label>
+                            <select
+                                @bind="_previewProjectId"
+                                @bind:after="UpdateContextPreview"
+                                class="w-full bg-[#1b2734] border border-[#29374a] rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-primary">
+                                <option value="">Index Phase - No Project</option>
+                                @foreach (var entry in _indexEntries.Where(e => e.Status == "Live"))
+                                {
+                                    <option value="@entry.Id">@entry.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[#9dadb9] text-sm mb-2">Phase</label>
+                            <select
+                                @bind="_previewPhase"
+                                @bind:after="UpdateContextPreview"
+                                class="w-full bg-[#1b2734] border border-[#29374a] rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-primary">
+                                <option value="Index">Index</option>
+                                <option value="ProjectSelected">ProjectSelected</option>
+                                <option value="Exploring">Exploring</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between mb-4">
+                        <button
+                            @onclick="UpdateContextPreview"
+                            disabled="@_isLoadingPreview"
+                            class="px-4 py-2 bg-[#1b2734] text-[#9dadb9] hover:text-white hover:bg-[#29374a] rounded-lg transition-colors flex items-center gap-2">
+                            @if (_isLoadingPreview)
+                            {
+                                <span class="material-symbols-outlined text-lg animate-spin">progress_activity</span>
+                            }
+                            else
+                            {
+                                <span class="material-symbols-outlined text-lg">refresh</span>
+                            }
+                            <span>Refresh Preview</span>
+                        </button>
+                        <div class="text-[#9dadb9] text-sm">
+                            Estimated tokens: <span class="text-white font-mono">@EstimateTokens(_previewSystemPrompt + _previewContext)</span>
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(_previewSystemPrompt) || !string.IsNullOrEmpty(_previewContext))
+                    {
+                        <div class="space-y-4">
+                            <div>
+                                <h4 class="text-white text-sm font-medium mb-2 flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-primary text-base">psychology</span>
+                                    System Prompt
+                                </h4>
+                                <div class="bg-[#1b2734] rounded-lg p-4 max-h-64 overflow-y-auto">
+                                    <pre class="text-[#9dadb9] text-sm whitespace-pre-wrap font-mono">@_previewSystemPrompt</pre>
+                                </div>
+                            </div>
+                            <div>
+                                <h4 class="text-white text-sm font-medium mb-2 flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-primary text-base">description</span>
+                                    Context Documents
+                                </h4>
+                                <div class="bg-[#1b2734] rounded-lg p-4 max-h-96 overflow-y-auto">
+                                    <pre class="text-[#9dadb9] text-sm whitespace-pre-wrap font-mono">@_previewContext</pre>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center py-8 text-[#9dadb9]">
+                            <span class="material-symbols-outlined text-4xl mb-2">preview</span>
+                            <p>Select options above and click Refresh Preview</p>
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <!-- Summary View Modal -->
+            @if (_showSummaryModal)
+            {
+                <div class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-8" @onclick="CloseSummaryModal">
+                    <div class="bg-[#0d141c] border border-[#29374a] rounded-lg w-full max-w-2xl" @onclick:stopPropagation>
+                        <div class="flex items-center justify-between p-4 border-b border-[#29374a]">
+                            <h3 class="text-white font-semibold">@_summaryModalTitle</h3>
+                            <button @onclick="CloseSummaryModal" class="text-[#9dadb9] hover:text-white">
+                                <span class="material-symbols-outlined">close</span>
+                            </button>
+                        </div>
+                        <div class="p-4">
+                            <p class="text-white text-sm whitespace-pre-wrap">@_summaryModalContent</p>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private bool _isLoading = true;
+    private bool _isSavingPrompt;
+    private bool _isRegenerating;
+    private bool _isLoadingPreview;
+
+    // Prompts
+    private Dictionary<string, SystemPromptInfo> _prompts = new();
+    private string _selectedPromptKey = PromptKeys.IndexPhase;
+    private string _editingPromptContent = string.Empty;
+    private string? _promptSuccessMessage;
+    private string? _promptErrorMessage;
+
+    // Index entries
+    private List<ProjectIndexAdminItem> _indexEntries = [];
+    private string _indexFilter = "all";
+    private HashSet<int> _regeneratingIds = new();
+    private string? _indexSuccessMessage;
+    private string? _indexErrorMessage;
+
+    // Context preview
+    private string _previewProjectId = string.Empty;
+    private string _previewPhase = "Index";
+    private string _previewSystemPrompt = string.Empty;
+    private string _previewContext = string.Empty;
+
+    // Summary modal
+    private bool _showSummaryModal;
+    private string _summaryModalTitle = string.Empty;
+    private string _summaryModalContent = string.Empty;
+
+    private IReadOnlyList<ProjectIndexAdminItem> FilteredIndexEntries => _indexFilter switch
+    {
+        "live" => _indexEntries.Where(e => e.Status == "Live").ToList(),
+        "draft" => _indexEntries.Where(e => e.Status == "Draft").ToList(),
+        _ => _indexEntries
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Logger.LogDebug("Loading context management page");
+
+        try
+        {
+            _prompts = (await PromptService.GetAllPromptsAsync()).ToDictionary(p => p.Key, p => p.Value);
+            _indexEntries = (await IndexService.GetAllEntriesAsync()).ToList();
+
+            if (_prompts.TryGetValue(_selectedPromptKey, out var prompt))
+            {
+                _editingPromptContent = prompt.Content;
+            }
+
+            Logger.LogDebug("Context management loaded. Prompts: {PromptCount}, Projects: {ProjectCount}",
+                _prompts.Count, _indexEntries.Count);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to load context management");
+            _promptErrorMessage = "Failed to load data. Please refresh the page.";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void SelectPromptTab(string key)
+    {
+        _selectedPromptKey = key;
+        _promptSuccessMessage = null;
+        _promptErrorMessage = null;
+
+        if (_prompts.TryGetValue(key, out var prompt))
+        {
+            _editingPromptContent = prompt.Content;
+        }
+    }
+
+    private async Task SavePrompt()
+    {
+        _promptSuccessMessage = null;
+        _promptErrorMessage = null;
+        _isSavingPrompt = true;
+
+        try
+        {
+            await PromptService.SavePromptAsync(_selectedPromptKey, _editingPromptContent);
+            _prompts = (await PromptService.GetAllPromptsAsync()).ToDictionary(p => p.Key, p => p.Value);
+            _promptSuccessMessage = "Prompt saved successfully";
+
+            Logger.LogInformation("Saved prompt: {Key}", _selectedPromptKey);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to save prompt {Key}", _selectedPromptKey);
+            _promptErrorMessage = "Failed to save prompt. Please try again.";
+        }
+        finally
+        {
+            _isSavingPrompt = false;
+        }
+    }
+
+    private async Task ResetToDefault()
+    {
+        _promptSuccessMessage = null;
+        _promptErrorMessage = null;
+        _isSavingPrompt = true;
+
+        try
+        {
+            await PromptService.ResetToDefaultAsync(_selectedPromptKey);
+            _prompts = (await PromptService.GetAllPromptsAsync()).ToDictionary(p => p.Key, p => p.Value);
+
+            if (_prompts.TryGetValue(_selectedPromptKey, out var prompt))
+            {
+                _editingPromptContent = prompt.Content;
+            }
+
+            _promptSuccessMessage = "Prompt reset to default";
+
+            Logger.LogInformation("Reset prompt to default: {Key}", _selectedPromptKey);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to reset prompt {Key}", _selectedPromptKey);
+            _promptErrorMessage = "Failed to reset prompt. Please try again.";
+        }
+        finally
+        {
+            _isSavingPrompt = false;
+        }
+    }
+
+    private async Task RegenerateEntry(int projectId)
+    {
+        _indexSuccessMessage = null;
+        _indexErrorMessage = null;
+        _regeneratingIds.Add(projectId);
+        StateHasChanged();
+
+        try
+        {
+            await IndexService.GenerateEntryAsync(projectId);
+            _indexEntries = (await IndexService.GetAllEntriesAsync()).ToList();
+            _indexSuccessMessage = "Index entry regenerated";
+
+            Logger.LogInformation("Regenerated index entry for project {ProjectId}", projectId);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to regenerate index entry for project {ProjectId}", projectId);
+            _indexErrorMessage = "Failed to regenerate index entry. Please try again.";
+        }
+        finally
+        {
+            _regeneratingIds.Remove(projectId);
+        }
+    }
+
+    private async Task RegenerateAllLive()
+    {
+        _indexSuccessMessage = null;
+        _indexErrorMessage = null;
+        _isRegenerating = true;
+
+        try
+        {
+            await IndexService.RegenerateIndexAsync();
+            _indexEntries = (await IndexService.GetAllEntriesAsync()).ToList();
+            _indexSuccessMessage = "All live project index entries regenerated";
+
+            Logger.LogInformation("Regenerated all live project index entries");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to regenerate all index entries");
+            _indexErrorMessage = "Failed to regenerate index entries. Please try again.";
+        }
+        finally
+        {
+            _isRegenerating = false;
+        }
+    }
+
+    private async Task UpdateContextPreview()
+    {
+        _isLoadingPreview = true;
+        StateHasChanged();
+
+        try
+        {
+            var sessionId = $"preview-{Guid.NewGuid():N}";
+            var state = ConversationState.GetOrCreate(sessionId);
+
+            // Set up state based on selections
+            if (Enum.TryParse<ConversationPhase>(_previewPhase, out var phase))
+            {
+                state.CurrentPhase = phase;
+            }
+
+            if (!string.IsNullOrEmpty(_previewProjectId) && int.TryParse(_previewProjectId, out var projectId))
+            {
+                state.SelectedProjectId = projectId;
+            }
+            else
+            {
+                state.SelectedProjectId = null;
+                state.CurrentPhase = ConversationPhase.Index;
+            }
+
+            var context = await ContextBuilder.BuildContextAsync(state);
+            _previewSystemPrompt = context.SystemPrompt;
+            _previewContext = context.ContextDocuments;
+
+            // Clean up the temporary session
+            ConversationState.Clear(sessionId);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to build context preview");
+            _previewSystemPrompt = $"Error: {ex.Message}";
+            _previewContext = string.Empty;
+        }
+        finally
+        {
+            _isLoadingPreview = false;
+        }
+    }
+
+    private void ViewSummary(ProjectIndexAdminItem entry)
+    {
+        _summaryModalTitle = $"Summary: {entry.Name}";
+        _summaryModalContent = entry.Summary ?? string.Empty;
+        _showSummaryModal = true;
+    }
+
+    private void CloseSummaryModal()
+    {
+        _showSummaryModal = false;
+        _summaryModalTitle = string.Empty;
+        _summaryModalContent = string.Empty;
+    }
+
+    private string GetTabClass(string key) =>
+        key == _selectedPromptKey
+            ? "px-4 py-3 text-white border-b-2 border-primary font-medium"
+            : "px-4 py-3 text-[#9dadb9] hover:text-white border-b-2 border-transparent hover:border-[#29374a]";
+
+    private static string GetPromptDisplayName(string key) => key switch
+    {
+        PromptKeys.IndexPhase => "Index Phase",
+        PromptKeys.ProjectPhase => "Project Phase",
+        PromptKeys.DemoControl => "Demo Control",
+        PromptKeys.SummaryGeneration => "Summary Generation",
+        _ => key
+    };
+
+    private static string GetPromptDescription(string key) => key switch
+    {
+        PromptKeys.IndexPhase => "Used when visitors first arrive. Guides project discovery and selection.",
+        PromptKeys.ProjectPhase => "Used when exploring a selected project. Guides demo interaction.",
+        PromptKeys.DemoControl => "Instructions for controlling the demo (click, navigate, highlight). Embedded in Project Phase.",
+        PromptKeys.SummaryGeneration => "Used to generate project summaries for the index.",
+        _ => string.Empty
+    };
+
+    private static string GetStatusClass(string status) => status switch
+    {
+        "Live" => "bg-green-500/20 text-green-400",
+        "Draft" => "bg-yellow-500/20 text-yellow-400",
+        "Archived" => "bg-gray-500/20 text-gray-400",
+        _ => "bg-[#29374a] text-[#9dadb9]"
+    };
+
+    private static string TruncateSummary(string summary) =>
+        summary.Length > 120 ? summary[..117] + "..." : summary;
+
+    private static int EstimateTokens(string text) =>
+        string.IsNullOrEmpty(text) ? 0 : (int)Math.Ceiling(text.Length / 4.0);
+}

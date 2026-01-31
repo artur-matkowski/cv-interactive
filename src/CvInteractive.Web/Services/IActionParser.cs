@@ -55,5 +55,10 @@ public enum DemoActionType
     Navigate,
     Scroll,
     Highlight,
-    Wait
+    Wait,
+    /// <summary>
+    /// Project selection marker [[PROJECT:id=X]].
+    /// Triggers phase transition to ProjectSelected.
+    /// </summary>
+    SelectProject
 }

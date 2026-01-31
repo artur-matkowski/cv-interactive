@@ -3,6 +3,7 @@ using CvInteractive.Web.Data;
 using CvInteractive.Web.Data.Entities;
 using CvInteractive.Web.Endpoints;
 using CvInteractive.Web.Services;
+using CvInteractive.Web.Services.Conversation;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -74,6 +75,14 @@ builder.Services.AddSingleton<IActionParser, MarkdownActionParser>();
 builder.Services.Configure<ChatSettings>(builder.Configuration.GetSection(ChatSettings.SectionName));
 builder.Services.AddHttpClient("LlmApi");
 builder.Services.AddScoped<IChatService, DynamicChatService>();
+
+// Add conversation management services (for phased context)
+builder.Services.AddSingleton<IConversationStateService, ConversationStateService>();
+builder.Services.AddSingleton<IPhaseDetectorService, PhaseDetectorService>();
+builder.Services.AddScoped<ISystemPromptService, SystemPromptService>();
+builder.Services.AddScoped<IProjectIndexService, ProjectIndexService>();
+builder.Services.AddScoped<ISummaryService, SummaryService>();
+builder.Services.AddScoped<IPhasedContextBuilder, PhasedContextBuilder>();
 
 // Add chat orchestrator
 builder.Services.AddScoped<IChatOrchestrator, ChatOrchestrator>();

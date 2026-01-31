@@ -82,6 +82,7 @@ public partial class MarkdownActionParser : IActionParser
             "SCROLL" => DemoActionType.Scroll,
             "HIGHLIGHT" => DemoActionType.Highlight,
             "WAIT" => DemoActionType.Wait,
+            "PROJECT" => DemoActionType.SelectProject,
             _ => DemoActionType.Unknown
         };
     }
