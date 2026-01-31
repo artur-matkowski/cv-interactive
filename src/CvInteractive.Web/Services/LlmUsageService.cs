@@ -67,8 +67,11 @@ public class LlmUsageService : ILlmUsageService
     {
         _logger.LogTrace("Getting usage by slug from {From} to {To}", from, to);
 
-        var result = await _dbContext.LlmUsageRecords
+        var records = await _dbContext.LlmUsageRecords
             .Where(r => r.CreatedAt >= from && r.CreatedAt < to)
+            .ToListAsync(cancellationToken);
+
+        var result = records
             .GroupBy(r => r.Slug)
             .Select(g => new SlugUsageSummary(
                 g.Key,
@@ -76,7 +79,7 @@ public class LlmUsageService : ILlmUsageService
                 g.Sum(r => (long)r.TokensIn),
                 g.Sum(r => (long)r.TokensOut)))
             .OrderByDescending(s => s.RequestCount)
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         _logger.LogTrace("Found usage for {SlugCount} slugs", result.Count);
 
