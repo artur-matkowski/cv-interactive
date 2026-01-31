@@ -62,5 +62,25 @@ public static class DbInitializer
 
             logger.LogInformation("Default LLM configuration created");
         }
+
+        if (!await context.VisitorSlugs.AnyAsync())
+        {
+            logger.LogInformation("Seeding demo visitor slug...");
+
+            var demoSlug = new VisitorSlug
+            {
+                Value = "test-slug",
+                EntryLimit = 100,
+                EntriesUsed = 0,
+                IsActive = true,
+                Label = "Demo/Testing",
+                CreatedAt = DateTime.UtcNow
+            };
+
+            context.VisitorSlugs.Add(demoSlug);
+            await context.SaveChangesAsync();
+
+            logger.LogInformation("Demo visitor slug 'test-slug' created");
+        }
     }
 }

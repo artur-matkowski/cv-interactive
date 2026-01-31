@@ -12,6 +12,9 @@ public class AppDbContext : DbContext
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
     public DbSet<LlmConfiguration> LlmConfigurations => Set<LlmConfiguration>();
     public DbSet<LlmUsageRecord> LlmUsageRecords => Set<LlmUsageRecord>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectDoc> ProjectDocs => Set<ProjectDoc>();
+    public DbSet<VisitorSlug> VisitorSlugs => Set<VisitorSlug>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -114,6 +117,143 @@ public class AppDbContext : DbContext
 
             entity.HasIndex(e => e.Slug);
             entity.HasIndex(e => e.CreatedAt);
+        });
+
+        modelBuilder.Entity<Project>(entity =>
+        {
+            entity.ToTable("projects");
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id");
+
+            entity.Property(e => e.Name)
+                .HasColumnName("name")
+                .HasMaxLength(200)
+                .IsRequired();
+
+            entity.Property(e => e.Description)
+                .HasColumnName("description")
+                .HasMaxLength(2000);
+
+            entity.Property(e => e.Type)
+                .HasColumnName("type")
+                .HasMaxLength(100);
+
+            entity.Property(e => e.Status)
+                .HasColumnName("status")
+                .HasConversion<int>();
+
+            entity.Property(e => e.ThumbnailPath)
+                .HasColumnName("thumbnail_path")
+                .HasMaxLength(500);
+
+            entity.Property(e => e.DemoPath)
+                .HasColumnName("demo_path")
+                .HasMaxLength(500);
+
+            entity.Property(e => e.DemoVersion)
+                .HasColumnName("demo_version");
+
+            entity.Property(e => e.DemoSizeBytes)
+                .HasColumnName("demo_size_bytes");
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at");
+
+            entity.Property(e => e.UpdatedAt)
+                .HasColumnName("updated_at");
+
+            entity.Property(e => e.PublishedAt)
+                .HasColumnName("published_at");
+
+            entity.HasIndex(e => e.Status);
+        });
+
+        modelBuilder.Entity<ProjectDoc>(entity =>
+        {
+            entity.ToTable("project_docs");
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id");
+
+            entity.Property(e => e.ProjectId)
+                .HasColumnName("project_id");
+
+            entity.Property(e => e.FileName)
+                .HasColumnName("file_name")
+                .HasMaxLength(255)
+                .IsRequired();
+
+            entity.Property(e => e.Title)
+                .HasColumnName("title")
+                .HasMaxLength(255);
+
+            entity.Property(e => e.DocType)
+                .HasColumnName("doc_type")
+                .HasConversion<int>();
+
+            entity.Property(e => e.SizeBytes)
+                .HasColumnName("size_bytes");
+
+            entity.Property(e => e.SortOrder)
+                .HasColumnName("sort_order");
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at");
+
+            entity.HasOne(e => e.Project)
+                .WithMany(p => p.Documents)
+                .HasForeignKey(e => e.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.ProjectId, e.FileName })
+                .IsUnique();
+        });
+
+        modelBuilder.Entity<VisitorSlug>(entity =>
+        {
+            entity.ToTable("visitor_slugs");
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id");
+
+            entity.Property(e => e.ProjectId)
+                .HasColumnName("project_id");
+
+            entity.Property(e => e.Value)
+                .HasColumnName("value")
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(e => e.EntryLimit)
+                .HasColumnName("entry_limit");
+
+            entity.Property(e => e.EntriesUsed)
+                .HasColumnName("entries_used");
+
+            entity.Property(e => e.IsActive)
+                .HasColumnName("is_active");
+
+            entity.Property(e => e.Label)
+                .HasColumnName("label")
+                .HasMaxLength(200);
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at");
+
+            entity.Property(e => e.ExpiresAt)
+                .HasColumnName("expires_at");
+
+            entity.HasOne(e => e.Project)
+                .WithMany(p => p.VisitorSlugs)
+                .HasForeignKey(e => e.ProjectId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(e => e.Value)
+                .IsUnique();
+
+            entity.HasIndex(e => e.ProjectId);
+            entity.HasIndex(e => e.IsActive);
         });
     }
 }
