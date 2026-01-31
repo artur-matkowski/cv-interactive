@@ -1,5 +1,7 @@
 @using CvInteractive.Web.Services
+@using CvInteractive.Web.Services.Conversation
 @inject IChatOrchestrator Orchestrator
+@inject IConversationStateService ConversationState
 @inject IDemoStateService DemoStateService
 @inject IJSRuntime JS
 @implements IAsyncDisposable
@@ -10,19 +12,23 @@
         <h3 class="text-white font-semibold">AI Assistant</h3>
         @if (!string.IsNullOrEmpty(ProjectName))
         {
-            <p class="text-xs text-[#9dadb9]">@ProjectName</p>
+            <p class="text-xs text-[#9dadb9]">Exploring: @ProjectName</p>
+        }
+        else
+        {
+            <p class="text-xs text-[#9dadb9]">Portfolio Guide</p>
         }
     </div>
 
     <!-- Chat Messages -->
-    <div @ref="_messagesContainer" class="flex-1 overflow-y-auto p-4 space-y-4">
-        @foreach (var message in _messages)
+    <div @ref="_messagesContainer" class="flex-1 overflow-y-auto p-4 space-y-4" data-chat-messages>
+        @foreach (var message in GetMessages())
         {
             <div class="@(message.Role == ChatRole.User ? "flex justify-end" : "flex justify-start")">
                 <div class="@GetMessageClasses(message.Role) max-w-[85%] rounded-lg px-4 py-2">
                     @if (message.Role == ChatRole.Assistant)
                     {
-                        <div class="prose prose-invert prose-sm max-w-none">
+                        <div class="prose prose-invert prose-sm max-w-none whitespace-pre-wrap">
                             @((MarkupString)FormatMessage(message.Content))
                         </div>
                     }
@@ -38,7 +44,7 @@
         {
             <div class="flex justify-start">
                 <div class="bg-[#1c2529] text-white max-w-[85%] rounded-lg px-4 py-2">
-                    <div class="prose prose-invert prose-sm max-w-none">
+                    <div class="prose prose-invert prose-sm max-w-none whitespace-pre-wrap">
                         @((MarkupString)FormatMessage(_streamingContent))
                     </div>
                     <span class="inline-block w-2 h-4 bg-primary animate-pulse ml-1"></span>
@@ -55,7 +61,7 @@
                     @bind="_userInput"
                     @bind:event="oninput"
                     type="text"
-                    placeholder="Ask about this project..."
+                    placeholder="@GetPlaceholder()"
                     disabled="@_isStreaming"
                     class="flex-1 bg-[#1c2529] border border-[#283239] rounded-lg px-4 py-2 text-white placeholder-[#9dadb9] text-sm focus:outline-none focus:border-primary disabled:opacity-50" />
                 <button
@@ -92,19 +98,77 @@
     [Parameter]
     public EventCallback<DemoAction> OnActionRequested { get; set; }
 
+    [Parameter]
+    public EventCallback<int> OnProjectSelected { get; set; }
+
     private ElementReference _messagesContainer;
-    private readonly List<ChatMessage> _messages = [];
     private string _userInput = string.Empty;
     private string _streamingContent = string.Empty;
     private bool _isStreaming;
     private CancellationTokenSource? _streamCts;
+    private bool _initialGreetingSent;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
             await ScrollToBottom();
+
+            // Send initial greeting request when no project is selected (Index phase)
+            if (!_initialGreetingSent && ProjectId == null)
+            {
+                _initialGreetingSent = true;
+                await SendInitialGreeting();
+            }
         }
+    }
+
+    private async Task SendInitialGreeting()
+    {
+        _isStreaming = true;
+        _streamingContent = string.Empty;
+        StateHasChanged();
+
+        _streamCts?.Cancel();
+        _streamCts = new CancellationTokenSource();
+
+        try
+        {
+            var context = new OrchestratorContext(
+                ProjectId: null,
+                Slug: Slug,
+                DemoState: null);
+
+            // Send an initial "hello" to trigger the greeting
+            await foreach (var chunk in Orchestrator.ProcessStreamAsync(
+                SessionId, "Hello", context, _streamCts.Token))
+            {
+                await ProcessChunk(chunk);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Stream was cancelled
+        }
+        catch (Exception)
+        {
+            _streamingContent = $"Hello! I'm your portfolio guide. Feel free to ask me about any projects you see.";
+        }
+        finally
+        {
+            _isStreaming = false;
+            _streamingContent = string.Empty;
+            StateHasChanged();
+        }
+    }
+
+    private IEnumerable<ChatMessage> GetMessages()
+    {
+        var state = ConversationState.Get(SessionId);
+        if (state == null)
+            return [];
+
+        return state.Messages.Select(m => new ChatMessage(m.Role, m.Content));
     }
 
     private async Task SendMessage()
@@ -115,66 +179,29 @@
         var userMessage = _userInput.Trim();
         _userInput = string.Empty;
 
-        // Add user message
-        _messages.Add(new ChatMessage(ChatRole.User, userMessage));
         _isStreaming = true;
         _streamingContent = string.Empty;
         StateHasChanged();
 
         await ScrollToBottom();
 
-        // Cancel any existing stream
         _streamCts?.Cancel();
         _streamCts = new CancellationTokenSource();
 
         try
         {
             var demoState = DemoStateService.GetState(SessionId);
+            var state = ConversationState.Get(SessionId);
 
             var context = new OrchestratorContext(
-                ProjectId: ProjectId,
+                ProjectId: state?.SelectedProjectId ?? ProjectId,
                 Slug: Slug,
                 DemoState: demoState);
 
-            await foreach (var chunk in Orchestrator.ProcessStreamAsync(_messages, context, _streamCts.Token))
+            await foreach (var chunk in Orchestrator.ProcessStreamAsync(
+                SessionId, userMessage, context, _streamCts.Token))
             {
-                switch (chunk.Type)
-                {
-                    case OrchestratedChunkType.Text:
-                        _streamingContent += chunk.Text;
-                        StateHasChanged();
-                        await ScrollToBottom();
-                        break;
-
-                    case OrchestratedChunkType.ShowIndicator:
-                        if (chunk.Action != null && OnActionRequested.HasDelegate)
-                        {
-                            // Show indicator action with a flag
-                            await OnActionRequested.InvokeAsync(chunk.Action with
-                            {
-                                Parameters = new Dictionary<string, string>(chunk.Action.Parameters)
-                                {
-                                    ["__showIndicator"] = "true"
-                                }
-                            });
-                        }
-                        break;
-
-                    case OrchestratedChunkType.ExecuteAction:
-                        if (chunk.Action != null && OnActionRequested.HasDelegate)
-                        {
-                            await OnActionRequested.InvokeAsync(chunk.Action);
-                        }
-                        break;
-
-                    case OrchestratedChunkType.Complete:
-                        // Finalize the assistant message
-                        if (!string.IsNullOrEmpty(_streamingContent))
-                        {
-                            _messages.Add(new ChatMessage(ChatRole.Assistant, _streamingContent));
-                        }
-                        break;
-                }
+                await ProcessChunk(chunk);
             }
         }
         catch (OperationCanceledException)
@@ -184,13 +211,58 @@
         catch (Exception ex)
         {
             _streamingContent = $"Sorry, I encountered an error: {ex.Message}";
-            _messages.Add(new ChatMessage(ChatRole.Assistant, _streamingContent));
+            ConversationState.AddAssistantMessage(SessionId, _streamingContent);
         }
         finally
         {
             _isStreaming = false;
             _streamingContent = string.Empty;
             StateHasChanged();
+        }
+    }
+
+    private async Task ProcessChunk(OrchestratedChunk chunk)
+    {
+        switch (chunk.Type)
+        {
+            case OrchestratedChunkType.Text:
+                _streamingContent += chunk.Text;
+                StateHasChanged();
+                await ScrollToBottom();
+                break;
+
+            case OrchestratedChunkType.ShowIndicator:
+                if (chunk.Action != null && OnActionRequested.HasDelegate)
+                {
+                    await OnActionRequested.InvokeAsync(chunk.Action with
+                    {
+                        Parameters = new Dictionary<string, string>(chunk.Action.Parameters)
+                        {
+                            ["__showIndicator"] = "true"
+                        }
+                    });
+                }
+                break;
+
+            case OrchestratedChunkType.ExecuteAction:
+                if (chunk.Action != null && OnActionRequested.HasDelegate)
+                {
+                    await OnActionRequested.InvokeAsync(chunk.Action);
+                }
+                break;
+
+            case OrchestratedChunkType.ProjectSelected:
+                if (chunk.ProjectId.HasValue && OnProjectSelected.HasDelegate)
+                {
+                    await OnProjectSelected.InvokeAsync(chunk.ProjectId.Value);
+                }
+                break;
+
+            case OrchestratedChunkType.Complete:
+                // Messages are already stored by the orchestrator
+                StateHasChanged();
+                await ScrollToBottom();
+                break;
         }
     }
 
@@ -210,6 +282,16 @@
         };
     }
 
+    private string GetPlaceholder()
+    {
+        var state = ConversationState.Get(SessionId);
+        if (state?.CurrentPhase == ConversationPhase.Index)
+        {
+            return "Ask about projects or say which one you'd like to explore...";
+        }
+        return "Ask about this project...";
+    }
+
     private static string FormatMessage(string content)
     {
         // Simple markdown-like formatting
@@ -225,8 +307,7 @@
         content = System.Text.RegularExpressions.Regex.Replace(
             content, @"`(.+?)`", "<code class=\"bg-[#283239] px-1 rounded\">$1</code>");
 
-        // Convert newlines to <br>
-        content = content.Replace("\n", "<br>");
+        // Newlines are preserved by whitespace-pre-wrap CSS class on the container
 
         return content;
     }
