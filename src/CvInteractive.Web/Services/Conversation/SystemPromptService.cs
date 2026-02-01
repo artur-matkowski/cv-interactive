@@ -82,10 +82,25 @@ public class SystemPromptService : ISystemPromptService
             - [[HIGHLIGHT:selector=CSS_SELECTOR|duration=MS]] - Highlight an element (default 2000ms)
             - [[WAIT:ms=MILLISECONDS]] - Pause before continuing (max 5000ms)
 
+            ## CRITICAL: Use ONLY Documented URLs and Selectors
+
+            **URLs**: ONLY use URLs listed in the "Screen Map" section of the demo documentation.
+            - Example valid URLs: `index.html`, `panel-edit.html`
+            - NEVER invent URLs like `overview`, `demo`, `docs`, `project-overview`
+            - Using invalid URLs causes 404 errors and breaks the demo
+
+            **Selectors**: ONLY use CSS selectors listed in the "Interactive Elements" tables.
+            - Example valid selectors: `.refresh-btn`, `#dashboard-tab`, `.sidebar-item`
+            - NEVER guess or invent selectors - only use what's documented
+            - Using invalid selectors means nothing happens
+
+            If no walkthrough is documented, describe features verbally without action commands.
+
             Guidelines:
             1. Narrate what you're doing BEFORE the action command
             2. Place the action command immediately after your narration
             3. Continue your explanation after the action executes
+            4. Refer to the demo documentation for valid URLs and selectors
 
             Example:
             "Let me show you the metrics panel. I'll click on the Dashboard tab [[CLICK:selector=#dashboard-tab]] to display the real-time data."

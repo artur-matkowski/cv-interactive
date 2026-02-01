@@ -130,6 +130,12 @@ public class PhasedContextBuilder : IPhasedContextBuilder
             contextBuilder.AppendLine("## Project Documentation");
             contextBuilder.AppendLine(projectDocs);
             contextBuilder.AppendLine();
+
+            // Add reminder about valid actions
+            contextBuilder.AppendLine("## Demo Action Reminder");
+            contextBuilder.AppendLine("When using demo actions, ONLY use URLs and selectors from the 'Screen Map' and 'Interactive Elements' sections above.");
+            contextBuilder.AppendLine("Do NOT invent URLs or selectors - this will cause errors.");
+            contextBuilder.AppendLine();
         }
 
         // Add demo state if in Exploring phase
