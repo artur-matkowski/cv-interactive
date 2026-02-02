@@ -10,13 +10,16 @@ namespace CvInteractive.Web.Services;
 public class LlmConfigService : ILlmConfigService
 {
     private readonly AppDbContext _dbContext;
+    private readonly IProviderService _providerService;
     private readonly ILogger<LlmConfigService> _logger;
 
     public LlmConfigService(
         AppDbContext dbContext,
+        IProviderService providerService,
         ILogger<LlmConfigService> logger)
     {
         _dbContext = dbContext;
+        _providerService = providerService;
         _logger = logger;
     }
 
@@ -78,12 +81,19 @@ public class LlmConfigService : ILlmConfigService
 
         var dbConfig = await GetConfigurationAsync(cancellationToken);
 
+        // Try to get API key from provider-specific storage first, fall back to LlmConfiguration.ApiKey
+        var apiKey = await _providerService.GetApiKeyAsync(dbConfig.Provider, cancellationToken);
+        if (string.IsNullOrEmpty(apiKey))
+        {
+            apiKey = dbConfig.ApiKey; // Backwards compatibility fallback
+        }
+
         var settings = new ChatSettings
         {
             Endpoint = dbConfig.Endpoint,
             Model = dbConfig.Model,
             TimeoutSeconds = dbConfig.TimeoutSeconds,
-            ApiKey = dbConfig.ApiKey
+            ApiKey = apiKey ?? string.Empty
         };
 
         if (string.IsNullOrEmpty(settings.ApiKey))

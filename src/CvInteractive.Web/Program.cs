@@ -50,7 +50,8 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IVisitorSlugService, VisitorSlugService>();
 builder.Services.AddScoped<ISlugService>(sp => sp.GetRequiredService<IVisitorSlugService>());
 
-// Add LLM configuration and usage services
+// Add LLM configuration, provider, and usage services
+builder.Services.AddScoped<IProviderService, ProviderService>();
 builder.Services.AddScoped<ILlmConfigService, LlmConfigService>();
 builder.Services.AddScoped<ILlmUsageService, LlmUsageService>();
 

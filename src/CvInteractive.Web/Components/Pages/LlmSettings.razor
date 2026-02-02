@@ -3,6 +3,7 @@
 @attribute [Authorize]
 @rendermode InteractiveServer
 @inject ILlmConfigService LlmConfigService
+@inject IProviderService ProviderService
 @inject ILogger<LlmSettings> Logger
 
 <PageTitle>LLM Settings - CV-Interactive</PageTitle>
@@ -48,10 +49,10 @@
                             <label class="block text-sm font-medium text-[#9dadb9] mb-1">Provider</label>
                             <select
                                 @bind="_selectedProvider"
-                                @bind:after="OnProviderChanged"
+                                @bind:after="OnProviderChangedAsync"
                                 class="w-full px-3 py-2 bg-[#1b2734] border border-[#29374a] rounded-lg text-white focus:outline-none focus:border-primary text-sm"
                                 disabled="@_isSavingConfig">
-                                @foreach (var provider in LlmProviderCatalog.Providers)
+                                @foreach (var provider in _availableProviders)
                                 {
                                     <option value="@provider.Id">@provider.DisplayName</option>
                                 }
@@ -68,17 +69,7 @@
                         <!-- Model Dropdown / Input -->
                         <div>
                             <label class="block text-sm font-medium text-[#9dadb9] mb-1">Model</label>
-                            @if (_isCustomProvider)
-                            {
-                                <input
-                                    type="text"
-                                    @bind="_model"
-                                    @bind:event="oninput"
-                                    placeholder="Enter model identifier"
-                                    class="w-full px-3 py-2 bg-[#1b2734] border border-[#29374a] rounded-lg text-white placeholder-[#5a6f82] focus:outline-none focus:border-primary text-sm"
-                                    disabled="@_isSavingConfig" />
-                            }
-                            else if (_selectedProviderInfo?.Models.Count > 0)
+                            @if (_selectedProviderInfo?.Models.Count > 0)
                             {
                                 <select
                                     @bind="_model"
@@ -138,26 +129,17 @@
                         </div>
                     }
 
-                    <!-- Endpoint -->
+                    <!-- Endpoint (read-only for built-in providers) -->
                     <div>
                         <label class="block text-sm font-medium text-[#9dadb9] mb-1">API Endpoint</label>
                         <input
                             type="text"
-                            @bind="_endpoint"
-                            @bind:event="oninput"
-                            placeholder="https://api.example.com/v1"
-                            class="w-full px-3 py-2 bg-[#1b2734] border border-[#29374a] rounded-lg text-white placeholder-[#5a6f82] focus:outline-none focus:border-primary text-sm @(_isCustomProvider ? "" : "opacity-60")"
-                            disabled="@(_isSavingConfig || !_isCustomProvider)"
-                            readonly="@(!_isCustomProvider)" />
+                            value="@_endpoint"
+                            class="w-full px-3 py-2 bg-[#1b2734] border border-[#29374a] rounded-lg text-white placeholder-[#5a6f82] focus:outline-none focus:border-primary text-sm opacity-60"
+                            disabled="true"
+                            readonly="true" />
                         <p class="text-xs text-[#5a6f82] mt-1">
-                            @if (_isCustomProvider)
-                            {
-                                <span>OpenAI-compatible API endpoint</span>
-                            }
-                            else
-                            {
-                                <span>Endpoint is set automatically for this provider</span>
-                            }
+                            <span>Endpoint is set by the provider configuration</span>
                         </p>
                     </div>
 
@@ -226,6 +208,213 @@
                 </div>
             </section>
 
+            <!-- Custom Providers Section -->
+            <section class="mb-8">
+                <h2 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-primary">add_circle</span>
+                    Custom Providers
+                </h2>
+
+                <div class="bg-[#0d141c] border border-[#29374a] rounded-lg p-6 space-y-4">
+                    @if (!string.IsNullOrEmpty(_customProviderSuccessMessage))
+                    {
+                        <div class="bg-green-500/10 border border-green-500/20 rounded-lg p-3">
+                            <p class="text-green-400 text-sm">@_customProviderSuccessMessage</p>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrEmpty(_customProviderErrorMessage))
+                    {
+                        <div class="bg-red-500/10 border border-red-500/20 rounded-lg p-3">
+                            <p class="text-red-400 text-sm">@_customProviderErrorMessage</p>
+                        </div>
+                    }
+
+                    <!-- List of custom providers -->
+                    @if (_customProviders.Count > 0)
+                    {
+                        <div class="space-y-2">
+                            @foreach (var provider in _customProviders)
+                            {
+                                <div class="flex items-center justify-between p-3 bg-[#1b2734] rounded-lg">
+                                    <div>
+                                        <p class="text-white font-medium">@provider.DisplayName</p>
+                                        <p class="text-xs text-[#5a6f82]">@provider.Identifier - @provider.Endpoint</p>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <button
+                                            @onclick="() => EditCustomProvider(provider)"
+                                            class="p-1 text-[#5a6f82] hover:text-white transition-colors"
+                                            title="Edit provider">
+                                            <span class="material-symbols-outlined text-lg">edit</span>
+                                        </button>
+                                        <button
+                                            @onclick="() => DeleteCustomProvider(provider.Id)"
+                                            class="p-1 text-[#5a6f82] hover:text-red-400 transition-colors"
+                                            title="Delete provider">
+                                            <span class="material-symbols-outlined text-lg">delete</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else if (!_showCustomProviderForm)
+                    {
+                        <p class="text-[#5a6f82] text-sm">No custom providers configured. Add one to connect to additional OpenAI-compatible endpoints.</p>
+                    }
+
+                    <!-- Add/Edit Custom Provider Form -->
+                    @if (_showCustomProviderForm)
+                    {
+                        <div class="border border-[#29374a] rounded-lg p-4 space-y-4">
+                            <h3 class="text-white font-medium">@(_editingCustomProvider != null ? "Edit Provider" : "Add Custom Provider")</h3>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-[#9dadb9] mb-1">Identifier</label>
+                                    <input
+                                        type="text"
+                                        @bind="_customProviderIdentifier"
+                                        @bind:event="oninput"
+                                        placeholder="e.g., openai, local-llama"
+                                        class="w-full px-3 py-2 bg-[#1b2734] border border-[#29374a] rounded-lg text-white placeholder-[#5a6f82] focus:outline-none focus:border-primary text-sm"
+                                        disabled="@(_editingCustomProvider != null)" />
+                                    <p class="text-xs text-[#5a6f82] mt-1">Unique slug (lowercase, no spaces)</p>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-[#9dadb9] mb-1">Display Name</label>
+                                    <input
+                                        type="text"
+                                        @bind="_customProviderDisplayName"
+                                        @bind:event="oninput"
+                                        placeholder="e.g., OpenAI, Local LLaMA"
+                                        class="w-full px-3 py-2 bg-[#1b2734] border border-[#29374a] rounded-lg text-white placeholder-[#5a6f82] focus:outline-none focus:border-primary text-sm" />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-[#9dadb9] mb-1">Endpoint URL</label>
+                                <input
+                                    type="text"
+                                    @bind="_customProviderEndpoint"
+                                    @bind:event="oninput"
+                                    placeholder="https://api.example.com/v1"
+                                    class="w-full px-3 py-2 bg-[#1b2734] border border-[#29374a] rounded-lg text-white placeholder-[#5a6f82] focus:outline-none focus:border-primary text-sm" />
+                                <p class="text-xs text-[#5a6f82] mt-1">OpenAI-compatible API endpoint</p>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <input
+                                    type="checkbox"
+                                    id="requiresApiKey"
+                                    @bind="_customProviderRequiresApiKey"
+                                    class="accent-primary" />
+                                <label for="requiresApiKey" class="text-sm text-[#9dadb9]">Requires API Key</label>
+                            </div>
+
+                            <!-- Models Section -->
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <label class="block text-sm font-medium text-[#9dadb9]">Models</label>
+                                    <div class="flex items-center gap-2">
+                                        <button
+                                            @onclick="FetchModels"
+                                            disabled="@(_isFetchingModels || string.IsNullOrWhiteSpace(_customProviderEndpoint))"
+                                            class="px-2 py-1 text-xs bg-[#1b2734] border border-[#29374a] rounded text-[#9dadb9] hover:text-white hover:border-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1">
+                                            @if (_isFetchingModels)
+                                            {
+                                                <span class="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                                                <span>Fetching...</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="material-symbols-outlined text-sm">cloud_download</span>
+                                                <span>Fetch Models</span>
+                                            }
+                                        </button>
+                                        <button
+                                            @onclick="AddModelEntry"
+                                            class="px-2 py-1 text-xs bg-[#1b2734] border border-[#29374a] rounded text-[#9dadb9] hover:text-white hover:border-primary transition-colors flex items-center gap-1">
+                                            <span class="material-symbols-outlined text-sm">add</span>
+                                            <span>Add Model</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                @if (!string.IsNullOrEmpty(_fetchModelsError))
+                                {
+                                    <div class="bg-red-500/10 border border-red-500/20 rounded-lg p-2 mb-2">
+                                        <p class="text-red-400 text-xs">@_fetchModelsError</p>
+                                    </div>
+                                }
+
+                                @if (_customProviderModels.Count > 0)
+                                {
+                                    <div class="space-y-2">
+                                        @for (int i = 0; i < _customProviderModels.Count; i++)
+                                        {
+                                            var index = i;
+                                            <div class="flex items-center gap-2">
+                                                <input
+                                                    type="text"
+                                                    value="@_customProviderModels[index]"
+                                                    @oninput="e => UpdateModelEntry(index, e.Value?.ToString() ?? string.Empty)"
+                                                    placeholder="Model identifier"
+                                                    class="flex-1 px-3 py-1 bg-[#1b2734] border border-[#29374a] rounded text-white placeholder-[#5a6f82] focus:outline-none focus:border-primary text-sm" />
+                                                <button
+                                                    @onclick="() => RemoveModelEntry(index)"
+                                                    class="p-1 text-[#5a6f82] hover:text-red-400 transition-colors"
+                                                    title="Remove model">
+                                                    <span class="material-symbols-outlined text-lg">close</span>
+                                                </button>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <p class="text-xs text-[#5a6f82]">No models configured. Use "Fetch Models" to auto-populate or add manually.</p>
+                                }
+                            </div>
+
+                            <div class="flex justify-end gap-2">
+                                <button
+                                    @onclick="CancelCustomProviderForm"
+                                    class="px-4 py-2 text-[#9dadb9] hover:text-white transition-colors">
+                                    Cancel
+                                </button>
+                                <button
+                                    @onclick="SaveCustomProvider"
+                                    disabled="@_isSavingCustomProvider"
+                                    class="px-4 py-2 bg-primary hover:bg-primary/90 text-white font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
+                                    @if (_isSavingCustomProvider)
+                                    {
+                                        <span class="material-symbols-outlined text-lg animate-spin">progress_activity</span>
+                                        <span>Saving...</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="material-symbols-outlined text-lg">save</span>
+                                        <span>@(_editingCustomProvider != null ? "Update" : "Add") Provider</span>
+                                    }
+                                </button>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <button
+                            @onclick="ShowAddCustomProviderForm"
+                            class="w-full px-4 py-3 border border-dashed border-[#29374a] rounded-lg text-[#9dadb9] hover:text-white hover:border-primary transition-colors flex items-center justify-center gap-2">
+                            <span class="material-symbols-outlined">add</span>
+                            <span>Add Custom Provider</span>
+                        </button>
+                    }
+                </div>
+            </section>
+
             <!-- Related Pages Info -->
             <section>
                 <div class="bg-[#0d141c] border border-[#29374a] rounded-lg p-6">
@@ -256,6 +445,9 @@
     private bool _isLoading = true;
     private bool _isSavingConfig;
 
+    // Available providers (built-in + custom)
+    private IReadOnlyList<LlmProvider> _availableProviders = Array.Empty<LlmProvider>();
+
     // Configuration fields
     private string _selectedProvider = "groq";
     private string _apiKey = string.Empty;
@@ -270,11 +462,27 @@
 
     // Computed state
     private LlmProvider? _selectedProviderInfo;
-    private bool _isCustomProvider => _selectedProvider == "custom";
 
     // Messages
     private string? _configSuccessMessage;
     private string? _configErrorMessage;
+
+    // Custom providers
+    private List<CvInteractive.Web.Data.Entities.CustomProvider> _customProviders = new();
+    private bool _showCustomProviderForm;
+    private CvInteractive.Web.Data.Entities.CustomProvider? _editingCustomProvider;
+    private bool _isSavingCustomProvider;
+    private string? _customProviderSuccessMessage;
+    private string? _customProviderErrorMessage;
+
+    // Custom provider form fields
+    private string _customProviderIdentifier = string.Empty;
+    private string _customProviderDisplayName = string.Empty;
+    private string _customProviderEndpoint = string.Empty;
+    private bool _customProviderRequiresApiKey = true;
+    private List<string> _customProviderModels = new();
+    private bool _isFetchingModels;
+    private string? _fetchModelsError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -282,9 +490,13 @@
 
         try
         {
+            // Load available providers (built-in + custom)
+            _availableProviders = await ProviderService.GetAllProvidersAsync();
+            _customProviders = (await ProviderService.GetCustomProvidersAsync()).ToList();
+
+            // Load current configuration
             var config = await LlmConfigService.GetConfigurationAsync();
             _selectedProvider = config.Provider;
-            _apiKey = config.ApiKey;
             _endpoint = config.Endpoint;
             _model = config.Model;
             _temperature = config.DefaultTemperature;
@@ -292,6 +504,9 @@
             _timeoutSeconds = config.TimeoutSeconds;
 
             UpdateProviderInfo();
+
+            // Load API key for current provider
+            _apiKey = await ProviderService.GetApiKeyAsync(_selectedProvider) ?? config.ApiKey;
 
             Logger.LogDebug("LLM settings loaded. Provider: {Provider}, Model: {Model}", _selectedProvider, _model);
         }
@@ -306,21 +521,24 @@
         }
     }
 
-    private void OnProviderChanged()
+    private async Task OnProviderChangedAsync()
     {
         UpdateProviderInfo();
 
         // Update endpoint and model based on selected provider
-        if (_selectedProviderInfo != null && !_isCustomProvider)
+        if (_selectedProviderInfo != null)
         {
             _endpoint = _selectedProviderInfo.Endpoint;
             _model = _selectedProviderInfo.DefaultModel;
         }
+
+        // Load saved API key for this provider
+        _apiKey = await ProviderService.GetApiKeyAsync(_selectedProvider) ?? string.Empty;
     }
 
     private void UpdateProviderInfo()
     {
-        _selectedProviderInfo = LlmProviderCatalog.GetProvider(_selectedProvider);
+        _selectedProviderInfo = _availableProviders.FirstOrDefault(p => p.Id == _selectedProvider);
     }
 
     private void ToggleApiKeyVisibility()
@@ -339,10 +557,17 @@
 
         try
         {
+            // Save API key per provider
+            if (_selectedProviderInfo?.RequiresApiKey == true && !string.IsNullOrEmpty(_apiKey))
+            {
+                await ProviderService.SetApiKeyAsync(_selectedProvider, _apiKey);
+            }
+
+            // Save configuration (without API key in LlmConfiguration for new behavior)
             var config = new CvInteractive.Web.Data.Entities.LlmConfiguration
             {
                 Provider = _selectedProvider,
-                ApiKey = _apiKey,
+                ApiKey = string.Empty, // No longer stored here for new saves
                 Endpoint = _endpoint,
                 Model = _model,
                 SystemPrompt = string.Empty, // Legacy field, no longer used
@@ -364,6 +589,228 @@
         finally
         {
             _isSavingConfig = false;
+        }
+    }
+
+    // Custom Provider Management
+
+    private void ShowAddCustomProviderForm()
+    {
+        _editingCustomProvider = null;
+        _customProviderIdentifier = string.Empty;
+        _customProviderDisplayName = string.Empty;
+        _customProviderEndpoint = string.Empty;
+        _customProviderRequiresApiKey = true;
+        _customProviderModels = new List<string>();
+        _fetchModelsError = null;
+        _showCustomProviderForm = true;
+    }
+
+    private void EditCustomProvider(CvInteractive.Web.Data.Entities.CustomProvider provider)
+    {
+        _editingCustomProvider = provider;
+        _customProviderIdentifier = provider.Identifier;
+        _customProviderDisplayName = provider.DisplayName;
+        _customProviderEndpoint = provider.Endpoint;
+        _customProviderRequiresApiKey = provider.RequiresApiKey;
+        _customProviderModels = ParseModelsJson(provider.ModelsJson);
+        _fetchModelsError = null;
+        _showCustomProviderForm = true;
+    }
+
+    private void CancelCustomProviderForm()
+    {
+        _showCustomProviderForm = false;
+        _editingCustomProvider = null;
+        _customProviderSuccessMessage = null;
+        _customProviderErrorMessage = null;
+    }
+
+    private async Task SaveCustomProvider()
+    {
+        _customProviderSuccessMessage = null;
+        _customProviderErrorMessage = null;
+
+        // Validation
+        if (string.IsNullOrWhiteSpace(_customProviderIdentifier))
+        {
+            _customProviderErrorMessage = "Identifier is required";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_customProviderDisplayName))
+        {
+            _customProviderErrorMessage = "Display name is required";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_customProviderEndpoint))
+        {
+            _customProviderErrorMessage = "Endpoint URL is required";
+            return;
+        }
+
+        // Check for duplicate identifier (only for new providers)
+        if (_editingCustomProvider == null)
+        {
+            var existingBuiltIn = LlmProviderCatalog.GetProvider(_customProviderIdentifier);
+            if (existingBuiltIn != null)
+            {
+                _customProviderErrorMessage = $"Identifier '{_customProviderIdentifier}' conflicts with a built-in provider";
+                return;
+            }
+
+            var existingCustom = _customProviders.FirstOrDefault(p => p.Identifier == _customProviderIdentifier);
+            if (existingCustom != null)
+            {
+                _customProviderErrorMessage = $"Identifier '{_customProviderIdentifier}' already exists";
+                return;
+            }
+        }
+
+        _isSavingCustomProvider = true;
+
+        try
+        {
+            var modelsJson = _customProviderModels.Count > 0
+                ? System.Text.Json.JsonSerializer.Serialize(_customProviderModels.Where(m => !string.IsNullOrWhiteSpace(m)).ToList())
+                : null;
+
+            if (_editingCustomProvider != null)
+            {
+                _editingCustomProvider.DisplayName = _customProviderDisplayName;
+                _editingCustomProvider.Endpoint = _customProviderEndpoint;
+                _editingCustomProvider.RequiresApiKey = _customProviderRequiresApiKey;
+                _editingCustomProvider.ModelsJson = modelsJson;
+
+                await ProviderService.UpdateCustomProviderAsync(_editingCustomProvider);
+                _customProviderSuccessMessage = "Provider updated successfully";
+            }
+            else
+            {
+                var newProvider = new CvInteractive.Web.Data.Entities.CustomProvider
+                {
+                    Identifier = _customProviderIdentifier.ToLowerInvariant().Replace(" ", "-"),
+                    DisplayName = _customProviderDisplayName,
+                    Endpoint = _customProviderEndpoint,
+                    RequiresApiKey = _customProviderRequiresApiKey,
+                    ModelsJson = modelsJson,
+                    SortOrder = _customProviders.Count
+                };
+
+                await ProviderService.CreateCustomProviderAsync(newProvider);
+                _customProviderSuccessMessage = "Provider added successfully";
+            }
+
+            // Refresh lists
+            _customProviders = (await ProviderService.GetCustomProvidersAsync()).ToList();
+            _availableProviders = await ProviderService.GetAllProvidersAsync();
+
+            _showCustomProviderForm = false;
+            _editingCustomProvider = null;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to save custom provider");
+            _customProviderErrorMessage = "Failed to save provider. Please try again.";
+        }
+        finally
+        {
+            _isSavingCustomProvider = false;
+        }
+    }
+
+    private async Task DeleteCustomProvider(int id)
+    {
+        _customProviderSuccessMessage = null;
+        _customProviderErrorMessage = null;
+
+        try
+        {
+            await ProviderService.DeleteCustomProviderAsync(id);
+
+            // Refresh lists
+            _customProviders = (await ProviderService.GetCustomProvidersAsync()).ToList();
+            _availableProviders = await ProviderService.GetAllProvidersAsync();
+
+            _customProviderSuccessMessage = "Provider deleted successfully";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to delete custom provider");
+            _customProviderErrorMessage = "Failed to delete provider. Please try again.";
+        }
+    }
+
+    private async Task FetchModels()
+    {
+        _fetchModelsError = null;
+        _isFetchingModels = true;
+
+        try
+        {
+            // Get API key for fetching if we're editing and the provider requires it
+            string? apiKey = null;
+            if (_customProviderRequiresApiKey && _editingCustomProvider != null)
+            {
+                apiKey = await ProviderService.GetApiKeyAsync(_editingCustomProvider.Identifier);
+            }
+
+            var models = await ProviderService.FetchModelsAsync(_customProviderEndpoint, apiKey);
+            _customProviderModels = models.ToList();
+
+            if (_customProviderModels.Count == 0)
+            {
+                _fetchModelsError = "No models found at this endpoint";
+            }
+        }
+        catch (HttpRequestException ex)
+        {
+            _fetchModelsError = $"Failed to connect: {ex.Message}";
+        }
+        catch (Exception ex)
+        {
+            _fetchModelsError = $"Error fetching models: {ex.Message}";
+        }
+        finally
+        {
+            _isFetchingModels = false;
+        }
+    }
+
+    private void AddModelEntry()
+    {
+        _customProviderModels.Add(string.Empty);
+    }
+
+    private void UpdateModelEntry(int index, string value)
+    {
+        if (index >= 0 && index < _customProviderModels.Count)
+        {
+            _customProviderModels[index] = value;
+        }
+    }
+
+    private void RemoveModelEntry(int index)
+    {
+        if (index >= 0 && index < _customProviderModels.Count)
+        {
+            _customProviderModels.RemoveAt(index);
+        }
+    }
+
+    private static List<string> ParseModelsJson(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return new List<string>();
+
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
+        }
+        catch
+        {
+            return new List<string>();
         }
     }
 }

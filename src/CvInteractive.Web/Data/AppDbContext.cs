@@ -18,6 +18,8 @@ public class AppDbContext : DbContext
     public DbSet<ProjectIndexEntry> ProjectIndexEntries => Set<ProjectIndexEntry>();
     public DbSet<SystemPrompt> SystemPrompts => Set<SystemPrompt>();
     public DbSet<ProjectFile> ProjectFiles => Set<ProjectFile>();
+    public DbSet<ProviderApiKey> ProviderApiKeys => Set<ProviderApiKey>();
+    public DbSet<CustomProvider> CustomProviders => Set<CustomProvider>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -363,6 +365,70 @@ public class AppDbContext : DbContext
                 .IsUnique();
 
             entity.HasIndex(e => new { e.ProjectId, e.FileType });
+        });
+
+        modelBuilder.Entity<ProviderApiKey>(entity =>
+        {
+            entity.ToTable("provider_api_keys");
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id");
+
+            entity.Property(e => e.ProviderId)
+                .HasColumnName("provider_id")
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(e => e.ApiKey)
+                .HasColumnName("api_key")
+                .IsRequired();
+
+            entity.Property(e => e.UpdatedAt)
+                .HasColumnName("updated_at");
+
+            entity.HasIndex(e => e.ProviderId)
+                .IsUnique();
+        });
+
+        modelBuilder.Entity<CustomProvider>(entity =>
+        {
+            entity.ToTable("custom_providers");
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id");
+
+            entity.Property(e => e.Identifier)
+                .HasColumnName("identifier")
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(e => e.DisplayName)
+                .HasColumnName("display_name")
+                .HasMaxLength(200)
+                .IsRequired();
+
+            entity.Property(e => e.Endpoint)
+                .HasColumnName("endpoint")
+                .HasMaxLength(500)
+                .IsRequired();
+
+            entity.Property(e => e.RequiresApiKey)
+                .HasColumnName("requires_api_key");
+
+            entity.Property(e => e.ModelsJson)
+                .HasColumnName("models_json");
+
+            entity.Property(e => e.SortOrder)
+                .HasColumnName("sort_order");
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at");
+
+            entity.Property(e => e.UpdatedAt)
+                .HasColumnName("updated_at");
+
+            entity.HasIndex(e => e.Identifier)
+                .IsUnique();
         });
     }
 }
