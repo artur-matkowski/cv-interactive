@@ -52,14 +52,29 @@
     private bool _controllerInitialized;
     private bool _showIndicator;
     private string? _indicatorSelector;
+    private int? _previousProjectId;
+    private bool _bridgeReady;
 
     private string? DemoUrl => ProjectId.HasValue
         ? $"/demos/{ProjectId}/demo/index.html?v={DemoVersion}"
         : null;
 
+    protected override async Task OnParametersSetAsync()
+    {
+        // Re-initialize controller when project changes
+        if (ProjectId != _previousProjectId && _previousProjectId.HasValue)
+        {
+            _controllerInitialized = false;
+            _bridgeReady = false;
+        }
+        _previousProjectId = ProjectId;
+        await base.OnParametersSetAsync();
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && !string.IsNullOrEmpty(DemoUrl))
+        // Initialize on first render OR when project changed (re-initialization)
+        if (!string.IsNullOrEmpty(DemoUrl) && !_controllerInitialized)
         {
             await InitializeController();
         }
@@ -78,6 +93,12 @@
     public async Task ExecuteActionAsync(DemoAction action)
     {
         if (!_controllerInitialized) return;
+
+        // Log if bridge not ready yet (commands will be queued by JS controller)
+        if (!_bridgeReady)
+        {
+            Console.WriteLine($"[DemoPanel] Executing action before bridge ready: {action.Type}");
+        }
 
         // Check if this is a show indicator request
         if (action.GetParameter("__showIndicator") == "true")
@@ -141,6 +162,7 @@
     public void OnBridgeReady(object data)
     {
         // Demo bridge is ready
+        _bridgeReady = true;
         DemoStateService.UpdateUrl(SessionId, "index.html");
     }
 

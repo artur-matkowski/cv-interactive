@@ -33,22 +33,47 @@ window.DemoController = (function() {
         iframe = iframeElement;
         dotNetRef = blazorRef;
         iframeOrigin = window.location.origin;
+        bridgeReady = false;
+        pendingCommands = [];
 
-        // Listen for messages from iframe
+        // Remove old listeners to prevent duplicates
+        window.removeEventListener('message', handleMessage);
         window.addEventListener('message', handleMessage);
 
-        // Inject bridge when iframe loads
+        // Remove old load listener and add new one
+        iframe.removeEventListener('load', injectBridge);
         iframe.addEventListener('load', injectBridge);
+
+        // FIX: Check if iframe already loaded (race condition fix)
+        try {
+            const doc = iframe.contentDocument || iframe.contentWindow?.document;
+            if (doc && (doc.readyState === 'complete' || doc.readyState === 'interactive')) {
+                console.log('[DemoController] Iframe already loaded, injecting bridge');
+                injectBridge();
+            }
+        } catch (e) {
+            // Cross-origin - will inject via load event
+            console.log('[DemoController] Cannot check iframe state (cross-origin), waiting for load event');
+        }
 
         console.log('[DemoController] Initialized');
     }
 
     /**
      * Inject DemoBridge.js into the iframe
+     * @param {number} retryCount - Current retry attempt (default 0)
      */
-    function injectBridge() {
-        if (!iframe || !iframe.contentWindow) {
-            console.error('[DemoController] No iframe or content window');
+    function injectBridge(retryCount = 0) {
+        const MAX_RETRIES = 3;
+        const RETRY_DELAY = 100;
+
+        if (!iframe?.contentWindow) {
+            if (retryCount < MAX_RETRIES) {
+                console.log(`[DemoController] No content window, retrying (${retryCount + 1}/${MAX_RETRIES})`);
+                setTimeout(() => injectBridge(retryCount + 1), RETRY_DELAY);
+            } else {
+                console.error('[DemoController] No iframe or content window after retries');
+            }
             return;
         }
 
@@ -57,6 +82,16 @@ window.DemoController = (function() {
         try {
             // Try to inject the bridge script
             const doc = iframe.contentDocument || iframe.contentWindow.document;
+
+            if (!doc?.head) {
+                if (retryCount < MAX_RETRIES) {
+                    console.log(`[DemoController] Document not ready, retrying (${retryCount + 1}/${MAX_RETRIES})`);
+                    setTimeout(() => injectBridge(retryCount + 1), RETRY_DELAY);
+                } else {
+                    console.error('[DemoController] Document head not available after retries');
+                }
+                return;
+            }
 
             // Check if already injected
             if (doc.querySelector('script[data-demo-bridge]')) {
@@ -72,7 +107,7 @@ window.DemoController = (function() {
             console.log('[DemoController] Bridge script injected');
         } catch (e) {
             // Cross-origin restriction - try postMessage approach
-            console.warn('[DemoController] Cannot inject directly, using postMessage');
+            console.warn('[DemoController] Cannot inject directly:', e.message);
             // The demo would need to include the bridge itself
         }
     }
@@ -139,6 +174,7 @@ window.DemoController = (function() {
      */
     function sendCommand(command) {
         if (!bridgeReady) {
+            console.warn('[DemoController] Bridge not ready, queueing command:', command.type);
             pendingCommands.push(command);
             return false;
         }
@@ -148,6 +184,7 @@ window.DemoController = (function() {
             return false;
         }
 
+        console.log('[DemoController] Sending command:', command.type);
         iframe.contentWindow.postMessage(command, iframeOrigin);
         return true;
     }
