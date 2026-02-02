@@ -57,9 +57,28 @@ public class ChatOrchestrator : IChatOrchestrator
         // Add user message
         _conversationState.AddUserMessage(sessionId, userMessage);
 
-        // Build phase-appropriate context
-        var phasedContext = await _phasedContextBuilder.BuildContextAsync(
-            state, context.DemoState, cancellationToken);
+        // Build phase-appropriate context with error handling
+        PhasedContext? phasedContext = null;
+        Exception? contextError = null;
+        try
+        {
+            phasedContext = await _phasedContextBuilder.BuildContextAsync(
+                state, context.DemoState, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to build context for session {SessionId}", sessionId);
+            contextError = ex;
+        }
+
+        // Handle context build failure gracefully
+        if (contextError != null || phasedContext == null)
+        {
+            yield return new OrchestratedChunk(OrchestratedChunkType.Text,
+                Text: "I apologize, but I encountered an error preparing my response. Please try again.");
+            yield return new OrchestratedChunk(OrchestratedChunkType.Complete);
+            yield break;
+        }
 
         var configuration = new ChatConfiguration
         {

@@ -129,7 +129,13 @@
                         <tr class="border-b border-[#283239] last:border-0 hover:bg-[#0d141c]/50">
                             <td class="px-4 py-3">
                                 <div class="flex items-center gap-2">
-                                    <code class="text-primary text-sm">/@slug.Value</code>
+                                    <a href="/@slug.Value" target="_blank"
+                                        class="text-primary hover:text-primary/80 text-sm font-mono transition-colors"
+                                        title="Open in new tab">/@slug.Value</a>
+                                    <a href="/@slug.Value" target="_blank" title="Visit"
+                                        class="text-[#9dadb9] hover:text-white">
+                                        <span class="material-symbols-outlined text-sm">open_in_new</span>
+                                    </a>
                                     <button @onclick="() => CopySlugUrl(slug.Value)" title="Copy URL"
                                         class="text-[#9dadb9] hover:text-white">
                                         <span class="material-symbols-outlined text-sm">content_copy</span>
