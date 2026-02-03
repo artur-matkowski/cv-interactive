@@ -450,6 +450,14 @@ namespace CvInteractive.Web.Migrations
                         .HasColumnType("text")
                         .HasColumnName("api_key");
 
+                    b.Property<DateTime?>("ModelsFetchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("models_fetched_at");
+
+                    b.Property<string>("ModelsJson")
+                        .HasColumnType("text")
+                        .HasColumnName("models_json");
+
                     b.Property<string>("ProviderId")
                         .IsRequired()
                         .HasMaxLength(100)

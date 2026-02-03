@@ -386,6 +386,12 @@ public class AppDbContext : DbContext
             entity.Property(e => e.UpdatedAt)
                 .HasColumnName("updated_at");
 
+            entity.Property(e => e.ModelsJson)
+                .HasColumnName("models_json");
+
+            entity.Property(e => e.ModelsFetchedAt)
+                .HasColumnName("models_fetched_at");
+
             entity.HasIndex(e => e.ProviderId)
                 .IsUnique();
         });

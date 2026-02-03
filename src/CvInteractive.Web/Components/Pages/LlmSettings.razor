@@ -68,30 +68,80 @@
 
                         <!-- Model Dropdown / Input -->
                         <div>
-                            <label class="block text-sm font-medium text-[#9dadb9] mb-1">Model</label>
-                            @if (_selectedProviderInfo?.Models.Count > 0)
-                            {
-                                <select
-                                    @bind="_model"
-                                    class="w-full px-3 py-2 bg-[#1b2734] border border-[#29374a] rounded-lg text-white focus:outline-none focus:border-primary text-sm"
-                                    disabled="@_isSavingConfig">
-                                    @foreach (var model in _selectedProviderInfo.Models)
+                            <label class="block text-sm font-medium text-[#9dadb9] mb-1">Model (@(_selectedProviderInfo?.Models.Count ?? 0) available)</label>
+                            <div class="flex gap-2">
+                                @if (_selectedProviderInfo?.Models.Count > 0)
+                                {
+                                    <select
+                                        @key="@($"model-select-{_selectedProvider}")"
+                                        @bind="_model"
+                                        class="flex-1 px-3 py-2 bg-[#1b2734] border border-[#29374a] rounded-lg text-white focus:outline-none focus:border-primary text-sm"
+                                        disabled="@_isSavingConfig">
+                                        @foreach (var model in _selectedProviderInfo.Models)
+                                        {
+                                            <option value="@model">@model</option>
+                                        }
+                                    </select>
+                                }
+                                else
+                                {
+                                    <input
+                                        type="text"
+                                        @bind="_model"
+                                        @bind:event="oninput"
+                                        placeholder="Enter model identifier"
+                                        class="flex-1 px-3 py-2 bg-[#1b2734] border border-[#29374a] rounded-lg text-white placeholder-[#5a6f82] focus:outline-none focus:border-primary text-sm"
+                                        disabled="@_isSavingConfig" />
+                                }
+                                @if (IsBuiltInProvider(_selectedProvider))
+                                {
+                                    <button
+                                        type="button"
+                                        @onclick="RefreshProviderModels"
+                                        disabled="@(_isRefreshingModels || _isSavingConfig)"
+                                        class="px-3 py-2 bg-[#1b2734] border border-[#29374a] rounded-lg text-[#9dadb9] hover:text-white hover:border-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                        title="Refresh models from provider">
+                                        @if (_isRefreshingModels)
+                                        {
+                                            <span class="material-symbols-outlined text-lg animate-spin">progress_activity</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="material-symbols-outlined text-lg">sync</span>
+                                        }
+                                    </button>
+                                }
+                            </div>
+                            <div class="flex items-center justify-between mt-1">
+                                <p class="text-xs text-[#5a6f82]">
+                                    @if (!string.IsNullOrEmpty(_refreshModelsError))
                                     {
-                                        <option value="@model">@model</option>
+                                        <span class="text-red-400">@_refreshModelsError</span>
                                     }
-                                </select>
-                            }
-                            else
-                            {
-                                <input
-                                    type="text"
-                                    @bind="_model"
-                                    @bind:event="oninput"
-                                    placeholder="Enter model identifier"
-                                    class="w-full px-3 py-2 bg-[#1b2734] border border-[#29374a] rounded-lg text-white placeholder-[#5a6f82] focus:outline-none focus:border-primary text-sm"
-                                    disabled="@_isSavingConfig" />
-                            }
-                            <p class="text-xs text-[#5a6f82] mt-1">Model identifier for the selected provider</p>
+                                    else if (!string.IsNullOrEmpty(_refreshModelsSuccess))
+                                    {
+                                        <span class="text-green-400">@_refreshModelsSuccess</span>
+                                    }
+                                    else if (_storedModelsInfo != null)
+                                    {
+                                        <span class="text-[#5a6f82]">Models refreshed @FormatRelativeTime(_storedModelsInfo.FetchedAt)</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Model identifier for the selected provider</span>
+                                    }
+                                </p>
+                                @if (_storedModelsInfo != null && IsBuiltInProvider(_selectedProvider))
+                                {
+                                    <button
+                                        type="button"
+                                        @onclick="RevertToDefaultModels"
+                                        disabled="@_isRefreshingModels"
+                                        class="text-xs text-[#5a6f82] hover:text-primary transition-colors">
+                                        Revert to defaults
+                                    </button>
+                                }
+                            </div>
                         </div>
                     </div>
 
@@ -467,6 +517,12 @@
     private string? _configSuccessMessage;
     private string? _configErrorMessage;
 
+    // Model refresh state
+    private bool _isRefreshingModels;
+    private string? _refreshModelsError;
+    private string? _refreshModelsSuccess;
+    private StoredModelsInfo? _storedModelsInfo;
+
     // Custom providers
     private List<CvInteractive.Web.Data.Entities.CustomProvider> _customProviders = new();
     private bool _showCustomProviderForm;
@@ -494,6 +550,13 @@
             _availableProviders = await ProviderService.GetAllProvidersAsync();
             _customProviders = (await ProviderService.GetCustomProvidersAsync()).ToList();
 
+            // Debug: log provider models
+            foreach (var p in _availableProviders.Take(5))
+            {
+                Logger.LogDebug("Provider {Id}: {Count} models - {Models}",
+                    p.Id, p.Models.Count, string.Join(", ", p.Models.Take(3)));
+            }
+
             // Load current configuration
             var config = await LlmConfigService.GetConfigurationAsync();
             _selectedProvider = config.Provider;
@@ -507,6 +570,12 @@
 
             // Load API key for current provider
             _apiKey = await ProviderService.GetApiKeyAsync(_selectedProvider) ?? config.ApiKey;
+
+            // Load stored models info for built-in providers
+            if (IsBuiltInProvider(_selectedProvider))
+            {
+                _storedModelsInfo = await ProviderService.GetStoredModelsAsync(_selectedProvider);
+            }
 
             Logger.LogDebug("LLM settings loaded. Provider: {Provider}, Model: {Model}", _selectedProvider, _model);
         }
@@ -523,6 +592,8 @@
 
     private async Task OnProviderChangedAsync()
     {
+        Logger.LogDebug("Provider changed to: {Provider}", _selectedProvider);
+
         UpdateProviderInfo();
 
         // Update endpoint and model based on selected provider
@@ -530,10 +601,26 @@
         {
             _endpoint = _selectedProviderInfo.Endpoint;
             _model = _selectedProviderInfo.DefaultModel;
+            Logger.LogDebug("Provider {Provider} has {Count} models, default: {Default}",
+                _selectedProvider, _selectedProviderInfo.Models.Count, _model);
         }
 
         // Load saved API key for this provider
         _apiKey = await ProviderService.GetApiKeyAsync(_selectedProvider) ?? string.Empty;
+
+        // Load stored models info for built-in providers
+        _refreshModelsError = null;
+        _refreshModelsSuccess = null;
+        if (IsBuiltInProvider(_selectedProvider))
+        {
+            _storedModelsInfo = await ProviderService.GetStoredModelsAsync(_selectedProvider);
+        }
+        else
+        {
+            _storedModelsInfo = null;
+        }
+
+        StateHasChanged();
     }
 
     private void UpdateProviderInfo()
@@ -552,6 +639,109 @@
         {
             _temperature = Math.Round(value, 1);
         }
+    }
+
+    private static bool IsBuiltInProvider(string providerId)
+    {
+        return LlmProviderCatalog.GetProvider(providerId) != null && providerId != "custom";
+    }
+
+    private async Task RefreshProviderModels()
+    {
+        _refreshModelsError = null;
+        _refreshModelsSuccess = null;
+        _isRefreshingModels = true;
+        StateHasChanged();
+
+        try
+        {
+            Logger.LogDebug("Starting model refresh for provider: {Provider}", _selectedProvider);
+            var result = await ProviderService.RefreshModelsAsync(_selectedProvider);
+
+            if (result.Success)
+            {
+                Logger.LogDebug("Model refresh succeeded, got {Count} models", result.Models.Count);
+                _storedModelsInfo = new StoredModelsInfo(result.Models, result.FetchedAt!.Value);
+
+                // Refresh the providers list to get updated models
+                _availableProviders = await ProviderService.GetAllProvidersAsync();
+                UpdateProviderInfo();
+
+                Logger.LogDebug("Updated provider info, models count: {Count}", _selectedProviderInfo?.Models.Count ?? 0);
+
+                // Keep current model if still valid, otherwise select default
+                if (_selectedProviderInfo != null && !_selectedProviderInfo.Models.Contains(_model))
+                {
+                    _model = _selectedProviderInfo.DefaultModel;
+                }
+
+                _refreshModelsSuccess = $"Fetched {result.Models.Count} models";
+            }
+            else
+            {
+                Logger.LogWarning("Model refresh failed: {Error}", result.ErrorMessage);
+                _refreshModelsError = result.ErrorMessage ?? "Failed to refresh models";
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to refresh models for provider {Provider}", _selectedProvider);
+            _refreshModelsError = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            _isRefreshingModels = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task RevertToDefaultModels()
+    {
+        _refreshModelsError = null;
+        _isRefreshingModels = true;
+        StateHasChanged();
+
+        try
+        {
+            await ProviderService.ClearStoredModelsAsync(_selectedProvider);
+            _storedModelsInfo = null;
+
+            // Refresh the providers list to get default models
+            _availableProviders = await ProviderService.GetAllProvidersAsync();
+            UpdateProviderInfo();
+
+            // Keep current model if still valid, otherwise select default
+            if (_selectedProviderInfo != null && !_selectedProviderInfo.Models.Contains(_model))
+            {
+                _model = _selectedProviderInfo.DefaultModel;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to revert models for provider {Provider}", _selectedProvider);
+            _refreshModelsError = "Failed to revert to default models";
+        }
+        finally
+        {
+            _isRefreshingModels = false;
+            StateHasChanged();
+        }
+    }
+
+    private static string FormatRelativeTime(DateTime utcTime)
+    {
+        var elapsed = DateTime.UtcNow - utcTime;
+
+        if (elapsed.TotalMinutes < 1)
+            return "just now";
+        if (elapsed.TotalMinutes < 60)
+            return $"{(int)elapsed.TotalMinutes}m ago";
+        if (elapsed.TotalHours < 24)
+            return $"{(int)elapsed.TotalHours}h ago";
+        if (elapsed.TotalDays < 7)
+            return $"{(int)elapsed.TotalDays}d ago";
+
+        return utcTime.ToString("MMM d, yyyy");
     }
 
     private async Task SaveConfiguration()

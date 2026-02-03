@@ -27,11 +27,34 @@ public class ProviderService : IProviderService
 
     public async Task<IReadOnlyList<LlmProvider>> GetAllProvidersAsync(CancellationToken ct = default)
     {
-        _logger.LogTrace("Getting all providers (built-in + custom)");
+        _logger.LogDebug("Getting all providers (built-in + custom)");
+
+        // Get stored models for built-in providers
+        var storedApiKeys = await _dbContext.ProviderApiKeys
+            .Where(k => k.ModelsJson != null)
+            .ToDictionaryAsync(k => k.ProviderId, k => k.ModelsJson, ct);
+
+        _logger.LogDebug("Found {Count} providers with stored models: {Providers}",
+            storedApiKeys.Count, string.Join(", ", storedApiKeys.Keys));
 
         // Get built-in providers, excluding the generic "custom" placeholder
+        // Use stored models when available, fallback to hardcoded defaults
         var builtInProviders = LlmProviderCatalog.Providers
             .Where(p => p.Id != "custom")
+            .Select(p =>
+            {
+                if (storedApiKeys.TryGetValue(p.Id, out var modelsJson) && !string.IsNullOrEmpty(modelsJson))
+                {
+                    var storedModels = ParseModelsJson(modelsJson);
+                    if (storedModels.Count > 0)
+                    {
+                        _logger.LogDebug("Using {Count} stored models for provider {Id}", storedModels.Count, p.Id);
+                        return p with { Models = storedModels };
+                    }
+                }
+                _logger.LogDebug("Using {Count} catalog models for provider {Id}", p.Models.Count, p.Id);
+                return p;
+            })
             .ToList();
 
         // Get custom providers from database
@@ -210,6 +233,112 @@ public class ProviderService : IProviderService
         {
             _logger.LogWarning(ex, "Failed to fetch models from {Endpoint}", endpoint);
             throw;
+        }
+    }
+
+    public async Task<RefreshModelsResult> RefreshModelsAsync(string providerId, CancellationToken ct = default)
+    {
+        _logger.LogDebug("Refreshing models for provider: {ProviderId}", providerId);
+
+        // Get the built-in provider info
+        var provider = LlmProviderCatalog.GetProvider(providerId);
+        if (provider == null)
+        {
+            return new RefreshModelsResult(false, Array.Empty<string>(), $"Provider '{providerId}' not found in catalog", null);
+        }
+
+        try
+        {
+            // Get API key if the provider requires one
+            string? apiKey = null;
+            if (provider.RequiresApiKey)
+            {
+                apiKey = await GetApiKeyAsync(providerId, ct);
+            }
+
+            // Fetch models from the endpoint
+            var models = await FetchModelsAsync(provider.Endpoint, apiKey, ct);
+
+            if (models.Count == 0)
+            {
+                return new RefreshModelsResult(false, Array.Empty<string>(), "No models returned from endpoint", null);
+            }
+
+            // Store the fetched models
+            var fetchedAt = DateTime.UtcNow;
+            var modelsJson = JsonSerializer.Serialize(models);
+
+            var existing = await _dbContext.ProviderApiKeys
+                .FirstOrDefaultAsync(k => k.ProviderId == providerId, ct);
+
+            if (existing != null)
+            {
+                existing.ModelsJson = modelsJson;
+                existing.ModelsFetchedAt = fetchedAt;
+            }
+            else
+            {
+                _dbContext.ProviderApiKeys.Add(new ProviderApiKey
+                {
+                    ProviderId = providerId,
+                    ApiKey = string.Empty,
+                    ModelsJson = modelsJson,
+                    ModelsFetchedAt = fetchedAt,
+                    UpdatedAt = fetchedAt
+                });
+            }
+
+            await _dbContext.SaveChangesAsync(ct);
+
+            _logger.LogInformation("Stored {Count} models for provider {ProviderId}", models.Count, providerId);
+
+            return new RefreshModelsResult(true, models, null, fetchedAt);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "HTTP error refreshing models for {ProviderId}", providerId);
+            return new RefreshModelsResult(false, Array.Empty<string>(), $"Failed to connect: {ex.Message}", null);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error refreshing models for {ProviderId}", providerId);
+            return new RefreshModelsResult(false, Array.Empty<string>(), $"Error: {ex.Message}", null);
+        }
+    }
+
+    public async Task<StoredModelsInfo?> GetStoredModelsAsync(string providerId, CancellationToken ct = default)
+    {
+        var apiKey = await _dbContext.ProviderApiKeys
+            .FirstOrDefaultAsync(k => k.ProviderId == providerId, ct);
+
+        if (apiKey?.ModelsJson == null || apiKey.ModelsFetchedAt == null)
+        {
+            return null;
+        }
+
+        var models = ParseModelsJson(apiKey.ModelsJson);
+        if (models.Count == 0)
+        {
+            return null;
+        }
+
+        return new StoredModelsInfo(models, apiKey.ModelsFetchedAt.Value);
+    }
+
+    public async Task ClearStoredModelsAsync(string providerId, CancellationToken ct = default)
+    {
+        _logger.LogDebug("Clearing stored models for provider: {ProviderId}", providerId);
+
+        var apiKey = await _dbContext.ProviderApiKeys
+            .FirstOrDefaultAsync(k => k.ProviderId == providerId, ct);
+
+        if (apiKey != null)
+        {
+            apiKey.ModelsJson = null;
+            apiKey.ModelsFetchedAt = null;
+            await _dbContext.SaveChangesAsync(ct);
+
+            _logger.LogInformation("Cleared stored models for provider: {ProviderId}", providerId);
         }
     }
 

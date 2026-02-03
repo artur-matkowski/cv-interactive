@@ -46,4 +46,36 @@ public interface IProviderService
     /// Fetches available models from an OpenAI-compatible endpoint.
     /// </summary>
     Task<IReadOnlyList<string>> FetchModelsAsync(string endpoint, string? apiKey, CancellationToken ct = default);
+
+    /// <summary>
+    /// Refreshes the models list for a built-in provider by fetching from its /models endpoint
+    /// and storing the result in the database.
+    /// </summary>
+    Task<RefreshModelsResult> RefreshModelsAsync(string providerId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets the stored models for a provider if they were previously fetched.
+    /// </summary>
+    Task<StoredModelsInfo?> GetStoredModelsAsync(string providerId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Clears stored models for a provider, reverting to hardcoded defaults.
+    /// </summary>
+    Task ClearStoredModelsAsync(string providerId, CancellationToken ct = default);
 }
+
+/// <summary>
+/// Result of a model refresh operation.
+/// </summary>
+public record RefreshModelsResult(
+    bool Success,
+    IReadOnlyList<string> Models,
+    string? ErrorMessage,
+    DateTime? FetchedAt);
+
+/// <summary>
+/// Information about stored models for a provider.
+/// </summary>
+public record StoredModelsInfo(
+    IReadOnlyList<string> Models,
+    DateTime FetchedAt);
