@@ -284,6 +284,11 @@
                                 @(doc.FileType == ProjectFileType.DemoDoc ? "Demo" : "Technical")
                             </span>
                             <span class="text-[#9dadb9] text-xs">@FormatBytes(doc.SizeBytes)</span>
+                            <button @onclick="() => ViewDocument(doc.FileName)"
+                                class="p-1.5 text-[#9dadb9] hover:text-white hover:bg-[#283239] rounded transition-colors"
+                                title="View content">
+                                <span class="material-symbols-outlined text-lg">visibility</span>
+                            </button>
                         </div>
                     }
                 </div>
@@ -347,6 +352,35 @@
             }
         </div>
     }
+
+    @if (_showDocumentPreview)
+    {
+        <div class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-8" @onclick="CloseDocumentPreview">
+            <div class="bg-[#0d141c] border border-[#283239] rounded-lg w-full max-w-4xl max-h-[90vh] flex flex-col" @onclick:stopPropagation>
+                <div class="flex items-center justify-between p-4 border-b border-[#283239]">
+                    <h3 class="text-white font-semibold flex items-center gap-2">
+                        <span class="material-symbols-outlined text-primary">description</span>
+                        @_previewFileName
+                    </h3>
+                    <button @onclick="CloseDocumentPreview" class="text-[#9dadb9] hover:text-white">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                </div>
+                <div class="flex-1 overflow-auto p-4">
+                    @if (_loadingPreview)
+                    {
+                        <div class="flex items-center justify-center py-8">
+                            <span class="material-symbols-outlined text-2xl text-primary animate-spin">sync</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <pre class="text-white text-sm whitespace-pre-wrap font-mono">@_previewContent</pre>
+                    }
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
@@ -368,6 +402,12 @@
     private IBrowserFile? _pendingDemoFile;
     private DemoUploadResult? _lastDemoResult;
     private DocsUploadResult? _lastDocsResult;
+
+    // Document preview modal
+    private bool _showDocumentPreview;
+    private string _previewFileName = string.Empty;
+    private string _previewContent = string.Empty;
+    private bool _loadingPreview;
 
     protected override async Task OnInitializedAsync()
     {
@@ -509,5 +549,33 @@
         if (bytes < 1024) return $"{bytes} B";
         if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
         return $"{bytes / 1024.0 / 1024.0:F1} MB";
+    }
+
+    private async Task ViewDocument(string fileName)
+    {
+        _loadingPreview = true;
+        _previewFileName = fileName;
+        _showDocumentPreview = true;
+        StateHasChanged();
+
+        try
+        {
+            _previewContent = await ProjectStorage.ReadDocContentAsync(ProjectId, fileName);
+        }
+        catch (Exception ex)
+        {
+            _previewContent = $"Error loading document: {ex.Message}";
+        }
+        finally
+        {
+            _loadingPreview = false;
+        }
+    }
+
+    private void CloseDocumentPreview()
+    {
+        _showDocumentPreview = false;
+        _previewContent = string.Empty;
+        _previewFileName = string.Empty;
     }
 }
