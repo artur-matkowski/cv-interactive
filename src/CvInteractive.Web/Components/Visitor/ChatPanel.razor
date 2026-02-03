@@ -155,6 +155,7 @@
     private bool _isStreaming;
     private CancellationTokenSource? _streamCts;
     private bool _initialGreetingSent;
+    private bool _projectJustSelected;
     private readonly List<DisplayMessage> _displayMessages = [];
     private DisplayMessage? _currentAssistantMessage;
 
@@ -221,6 +222,58 @@
         finally
         {
             // Finalize the assistant message
+            if (_currentAssistantMessage != null && !string.IsNullOrEmpty(_currentAssistantMessage.Content))
+            {
+                _displayMessages.Add(_currentAssistantMessage);
+            }
+            _currentAssistantMessage = null;
+            _isStreaming = false;
+            _streamingContent = string.Empty;
+            StateHasChanged();
+        }
+    }
+
+    private async Task SendProjectIntroduction()
+    {
+        // Wait for phase transition and demo to load
+        await Task.Delay(500);
+
+        _isStreaming = true;
+        _streamingContent = string.Empty;
+        _currentAssistantMessage = new DisplayMessage { Role = ChatRole.Assistant, Content = string.Empty };
+        StateHasChanged();
+
+        _streamCts?.Cancel();
+        _streamCts?.Dispose();
+        _streamCts = new CancellationTokenSource();
+
+        try
+        {
+            var demoState = DemoStateService.GetState(SessionId);
+            var state = ConversationState.Get(SessionId);
+
+            var context = new OrchestratorContext(
+                ProjectId: state?.SelectedProjectId,
+                Slug: Slug,
+                DemoState: demoState);
+
+            // System prompt that uses project context (now loaded)
+            await foreach (var chunk in Orchestrator.ProcessStreamAsync(
+                SessionId,
+                "[The demo has loaded. Please introduce the project and demonstrate what you can do.]",
+                context,
+                _streamCts.Token))
+            {
+                await ProcessChunk(chunk);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Project introduction failed");
+        }
+        finally
+        {
             if (_currentAssistantMessage != null && !string.IsNullOrEmpty(_currentAssistantMessage.Content))
             {
                 _displayMessages.Add(_currentAssistantMessage);
@@ -407,6 +460,9 @@
                     {
                         await OnProjectSelected.InvokeAsync(chunk.ProjectId.Value);
                     }
+
+                    // Mark that a project was just selected for auto-introduction
+                    _projectJustSelected = true;
                 }
                 break;
 
@@ -414,6 +470,18 @@
                 // Messages are already stored by the orchestrator
                 StateHasChanged();
                 await ScrollToBottom();
+
+                // Check if we just selected a project and should introduce it
+                if (_projectJustSelected)
+                {
+                    _projectJustSelected = false;
+                    // Project was just selected in this stream, trigger introduction
+                    // Use Task.Run to avoid blocking the stream completion
+                    _ = Task.Run(async () =>
+                    {
+                        await InvokeAsync(SendProjectIntroduction);
+                    });
+                }
                 break;
 
             case OrchestratedChunkType.RawText:

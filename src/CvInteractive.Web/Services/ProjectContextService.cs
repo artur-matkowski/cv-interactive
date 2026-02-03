@@ -68,6 +68,10 @@ public class ProjectContextService : IProjectContextService
             return string.Empty;
         }
 
+        _logger.LogInformation(
+            "GetProjectContextAsync: ProjectId={ProjectId}, Documents={Count}",
+            projectId, project.Documents.Count);
+
         return await BuildProjectDocsContextAsync(project, cancellationToken);
     }
 
@@ -151,7 +155,9 @@ public class ProjectContextService : IProjectContextService
 
         if (orderedDocs.Count == 0)
         {
-            _logger.LogDebug("No documents found for project: {ProjectId}", project.Id);
+            _logger.LogWarning(
+                "No documents found for project {ProjectId} ({Name})",
+                project.Id, project.Name);
             return contextBuilder.ToString();
         }
 

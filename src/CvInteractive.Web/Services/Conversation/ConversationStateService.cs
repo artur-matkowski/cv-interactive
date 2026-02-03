@@ -101,9 +101,15 @@ public class ConversationStateService : IConversationStateService, IDisposable
 
         state.LastActivityAt = DateTime.UtcNow;
 
-        _logger.LogDebug(
-            "Session {SessionId} transitioned from {OldPhase} to {NewPhase}, ProjectId: {ProjectId}",
+        _logger.LogInformation(
+            "Phase transitioned: Session={SessionId}, {OldPhase} -> {NewPhase}, ProjectId={ProjectId}",
             sessionId, oldPhase, newPhase, projectId);
+
+        // Verify state was updated
+        var verifyState = Get(sessionId);
+        _logger.LogDebug(
+            "Verified state: Phase={Phase}, ProjectId={ProjectId}",
+            verifyState?.CurrentPhase, verifyState?.SelectedProjectId);
     }
 
     public void AddUserMessage(string sessionId, string content)

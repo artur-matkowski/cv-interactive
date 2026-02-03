@@ -54,6 +54,10 @@ public class ChatOrchestrator : IChatOrchestrator
         // Get or create conversation state
         var state = _conversationState.GetOrCreate(sessionId);
 
+        _logger.LogInformation(
+            "ProcessStreamAsync: Session={SessionId}, CurrentPhase={Phase}, ProjectId={ProjectId}",
+            sessionId, state.CurrentPhase, state.SelectedProjectId);
+
         // Add user message
         _conversationState.AddUserMessage(sessionId, userMessage);
 
@@ -122,6 +126,10 @@ public class ChatOrchestrator : IChatOrchestrator
         // Handle phase transition if project was selected
         if (detectedProjectId.HasValue)
         {
+            _logger.LogInformation(
+                "Phase transition triggered: Session={SessionId}, NewPhase={Phase}, ProjectId={ProjectId}",
+                sessionId, ConversationPhase.ProjectSelected, detectedProjectId.Value);
+
             var transition = new PhaseTransition(ConversationPhase.ProjectSelected, detectedProjectId.Value);
             await HandlePhaseTransitionAsync(sessionId, state, transition, cancellationToken);
         }

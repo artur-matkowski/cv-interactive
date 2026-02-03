@@ -38,6 +38,10 @@ public class PhasedContextBuilder : IPhasedContextBuilder
         DemoState? demoState = null,
         CancellationToken cancellationToken = default)
     {
+        _logger.LogInformation(
+            "BuildContextAsync: Session={SessionId}, Phase={Phase}, ProjectId={ProjectId}",
+            state.SessionId, state.CurrentPhase, state.SelectedProjectId);
+
         return state.CurrentPhase switch
         {
             ConversationPhase.Index => await BuildIndexContextAsync(state, cancellationToken),
