@@ -261,7 +261,8 @@
             ShowActionBadges="true"
             OnActionRequested="HandleChatActionRequested"
             OnProjectSelected="HandleChatProjectSelected"
-            OnActionLogged="HandleActionLogged" />
+            OnActionLogged="HandleActionLogged"
+            OnRawChunk="HandleRawChunk" />
     </main>
 
     <!-- Right Panel: Demo (50%) -->
@@ -376,6 +377,12 @@
     {
         _actionLog.Add(action);
         Logger.LogDebug("Action logged: {Type}", action.Type);
+        StateHasChanged();
+    }
+
+    private void HandleRawChunk(string chunk)
+    {
+        _rawLlmOutput += chunk;
         StateHasChanged();
     }
 

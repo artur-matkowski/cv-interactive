@@ -145,6 +145,9 @@
     [Parameter]
     public EventCallback<DemoAction> OnActionLogged { get; set; }
 
+    [Parameter]
+    public EventCallback<string> OnRawChunk { get; set; }
+
     private ElementReference _messagesContainer;
     private ElementReference _inputElement;
     private string _userInput = string.Empty;
@@ -411,6 +414,13 @@
                 // Messages are already stored by the orchestrator
                 StateHasChanged();
                 await ScrollToBottom();
+                break;
+
+            case OrchestratedChunkType.RawText:
+                if (OnRawChunk.HasDelegate && chunk.Text != null)
+                {
+                    await OnRawChunk.InvokeAsync(chunk.Text);
+                }
                 break;
         }
     }
