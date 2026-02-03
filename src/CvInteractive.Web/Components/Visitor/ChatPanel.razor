@@ -1,9 +1,11 @@
 @using CvInteractive.Web.Services
 @using CvInteractive.Web.Services.Conversation
+@using Microsoft.JSInterop
 @inject IChatOrchestrator Orchestrator
 @inject IConversationStateService ConversationState
 @inject IDemoStateService DemoStateService
 @inject IJSRuntime JS
+@inject ILogger<ChatPanel> Logger
 @implements IAsyncDisposable
 
 <div class="flex flex-col h-full">
@@ -21,11 +23,11 @@
     </div>
 
     <!-- Chat Messages -->
-    <div @ref="_messagesContainer" class="flex-1 overflow-y-auto p-4 space-y-4" data-chat-messages>
-        @foreach (var message in GetMessages())
+    <div @ref="_messagesContainer" class="flex-1 overflow-y-auto p-4 space-y-3" data-chat-messages>
+        @foreach (var message in GetDisplayMessages())
         {
             <div class="@(message.Role == ChatRole.User ? "flex justify-end" : "flex justify-start")">
-                <div class="@GetMessageClasses(message.Role) max-w-[85%] rounded-lg px-4 py-2">
+                <div class="@GetMessageClasses(message.Role) max-w-[85%] rounded-2xl px-4 py-2.5">
                     @if (message.Role == ChatRole.Assistant)
                     {
                         <div class="prose prose-invert prose-sm max-w-none whitespace-pre-wrap">
@@ -38,16 +40,51 @@
                     }
                 </div>
             </div>
+
+            @if (ShowActionBadges && message.Actions.Count > 0)
+            {
+                <div class="flex justify-start pl-4 flex-wrap gap-1">
+                    @foreach (var action in message.Actions)
+                    {
+                        <div class="@GetActionIndicatorClass(action.Type) rounded-lg px-2 py-1 text-xs inline-flex items-center">
+                            <span class="font-medium @GetActionTypeClass(action.Type)">@GetActionDisplayName(action.Type)</span>
+                            @if (action.Type == DemoActionType.SelectProject)
+                            {
+                                <span class="ml-1.5 text-[#9dadb9]">id=@action.GetParameter("id")</span>
+                            }
+                            else if (!string.IsNullOrEmpty(action.GetParameter("selector")))
+                            {
+                                <span class="ml-1.5 text-[#9dadb9]">@action.GetParameter("selector")</span>
+                            }
+                            else if (!string.IsNullOrEmpty(action.GetParameter("url")))
+                            {
+                                <span class="ml-1.5 text-[#9dadb9]">@action.GetParameter("url")</span>
+                            }
+                        </div>
+                    }
+                </div>
+            }
         }
 
         @if (_isStreaming)
         {
             <div class="flex justify-start">
-                <div class="bg-[#1c2529] text-white max-w-[85%] rounded-lg px-4 py-2">
-                    <div class="prose prose-invert prose-sm max-w-none whitespace-pre-wrap">
-                        @((MarkupString)FormatMessage(_streamingContent))
-                    </div>
-                    <span class="inline-block w-2 h-4 bg-primary animate-pulse ml-1"></span>
+                <div class="bg-[#1c2529] text-white max-w-[85%] rounded-2xl px-4 py-2.5">
+                    @if (string.IsNullOrEmpty(_streamingContent))
+                    {
+                        <div class="flex items-center gap-2">
+                            <div class="size-2 bg-[#9dadb9] rounded-full animate-bounce"></div>
+                            <div class="size-2 bg-[#9dadb9] rounded-full animate-bounce [animation-delay:0.2s]"></div>
+                            <div class="size-2 bg-[#9dadb9] rounded-full animate-bounce [animation-delay:0.4s]"></div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="prose prose-invert prose-sm max-w-none whitespace-pre-wrap">
+                            @((MarkupString)FormatMessage(_streamingContent))
+                        </div>
+                        <span class="inline-block w-2 h-4 bg-primary animate-pulse ml-1"></span>
+                    }
                 </div>
             </div>
         }
@@ -58,19 +95,20 @@
         <form @onsubmit="SendMessage" @onsubmit:preventDefault>
             <div class="flex gap-2">
                 <input
+                    @ref="_inputElement"
                     @bind="_userInput"
                     @bind:event="oninput"
                     type="text"
                     placeholder="@GetPlaceholder()"
                     disabled="@_isStreaming"
-                    class="flex-1 bg-[#1c2529] border border-[#283239] rounded-lg px-4 py-2 text-white placeholder-[#9dadb9] text-sm focus:outline-none focus:border-primary disabled:opacity-50" />
+                    class="flex-1 bg-[#1c2529] border border-[#283239] rounded-full px-4 py-2 text-white placeholder-[#9dadb9] text-sm focus:outline-none focus:border-primary disabled:opacity-50" />
                 <button
                     type="submit"
                     disabled="@(string.IsNullOrWhiteSpace(_userInput) || _isStreaming)"
-                    class="bg-primary hover:bg-primary/90 disabled:bg-primary/50 disabled:cursor-not-allowed text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors">
+                    class="bg-primary hover:bg-primary/90 disabled:bg-primary/50 disabled:cursor-not-allowed text-white rounded-full size-9 flex items-center justify-center text-sm font-medium transition-colors">
                     @if (_isStreaming)
                     {
-                        <span class="material-symbols-outlined text-lg animate-spin">sync</span>
+                        <span class="material-symbols-outlined text-lg animate-spin">progress_activity</span>
                     }
                     else
                     {
@@ -101,12 +139,28 @@
     [Parameter]
     public EventCallback<int> OnProjectSelected { get; set; }
 
+    [Parameter]
+    public bool ShowActionBadges { get; set; } = false;
+
+    [Parameter]
+    public EventCallback<DemoAction> OnActionLogged { get; set; }
+
     private ElementReference _messagesContainer;
+    private ElementReference _inputElement;
     private string _userInput = string.Empty;
     private string _streamingContent = string.Empty;
     private bool _isStreaming;
     private CancellationTokenSource? _streamCts;
     private bool _initialGreetingSent;
+    private readonly List<DisplayMessage> _displayMessages = [];
+    private DisplayMessage? _currentAssistantMessage;
+
+    private class DisplayMessage
+    {
+        public ChatRole Role { get; set; }
+        public string Content { get; set; } = string.Empty;
+        public List<DemoAction> Actions { get; set; } = [];
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -127,9 +181,11 @@
     {
         _isStreaming = true;
         _streamingContent = string.Empty;
+        _currentAssistantMessage = new DisplayMessage { Role = ChatRole.Assistant, Content = string.Empty };
         StateHasChanged();
 
         _streamCts?.Cancel();
+        _streamCts?.Dispose();
         _streamCts = new CancellationTokenSource();
 
         try
@@ -150,25 +206,54 @@
         {
             // Stream was cancelled
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Logger.LogWarning(ex, "Initial greeting failed, using fallback message");
             _streamingContent = $"Hello! I'm your portfolio guide. Feel free to ask me about any projects you see.";
+            if (_currentAssistantMessage != null)
+            {
+                _currentAssistantMessage.Content = _streamingContent;
+            }
         }
         finally
         {
+            // Finalize the assistant message
+            if (_currentAssistantMessage != null && !string.IsNullOrEmpty(_currentAssistantMessage.Content))
+            {
+                _displayMessages.Add(_currentAssistantMessage);
+            }
+            _currentAssistantMessage = null;
             _isStreaming = false;
             _streamingContent = string.Empty;
             StateHasChanged();
         }
     }
 
-    private IEnumerable<ChatMessage> GetMessages()
+    private IEnumerable<DisplayMessage> GetDisplayMessages()
+    {
+        // Return from our tracked display messages which include action badges
+        return _displayMessages;
+    }
+
+    private void SyncMessagesFromState()
     {
         var state = ConversationState.Get(SessionId);
         if (state == null)
-            return [];
+            return;
 
-        return state.Messages.Select(m => new ChatMessage(m.Role, m.Content));
+        // Only add new messages from state that we don't have
+        var stateMessages = state.Messages.ToList();
+        var currentCount = _displayMessages.Count;
+
+        for (int i = currentCount; i < stateMessages.Count; i++)
+        {
+            _displayMessages.Add(new DisplayMessage
+            {
+                Role = stateMessages[i].Role,
+                Content = stateMessages[i].Content,
+                Actions = []
+            });
+        }
     }
 
     private async Task SendMessage()
@@ -179,6 +264,12 @@
         var userMessage = _userInput.Trim();
         _userInput = string.Empty;
 
+        // Add user message to display
+        _displayMessages.Add(new DisplayMessage { Role = ChatRole.User, Content = userMessage });
+
+        // Prepare assistant message placeholder
+        _currentAssistantMessage = new DisplayMessage { Role = ChatRole.Assistant, Content = string.Empty };
+
         _isStreaming = true;
         _streamingContent = string.Empty;
         StateHasChanged();
@@ -186,6 +277,7 @@
         await ScrollToBottom();
 
         _streamCts?.Cancel();
+        _streamCts?.Dispose();
         _streamCts = new CancellationTokenSource();
 
         try
@@ -211,13 +303,36 @@
         catch (Exception ex)
         {
             _streamingContent = $"Sorry, I encountered an error: {ex.Message}";
+            if (_currentAssistantMessage != null)
+            {
+                _currentAssistantMessage.Content = _streamingContent;
+            }
             ConversationState.AddAssistantMessage(SessionId, _streamingContent);
         }
         finally
         {
+            // Finalize the assistant message
+            if (_currentAssistantMessage != null && !string.IsNullOrEmpty(_currentAssistantMessage.Content))
+            {
+                _displayMessages.Add(_currentAssistantMessage);
+            }
+            _currentAssistantMessage = null;
             _isStreaming = false;
             _streamingContent = string.Empty;
             StateHasChanged();
+            await FocusInputAsync();
+        }
+    }
+
+    private async Task FocusInputAsync()
+    {
+        try
+        {
+            await _inputElement.FocusAsync();
+        }
+        catch
+        {
+            // Element may not be rendered yet
         }
     }
 
@@ -227,34 +342,68 @@
         {
             case OrchestratedChunkType.Text:
                 _streamingContent += chunk.Text;
+                if (_currentAssistantMessage != null)
+                {
+                    _currentAssistantMessage.Content = _streamingContent;
+                }
                 StateHasChanged();
                 await ScrollToBottom();
                 break;
 
             case OrchestratedChunkType.ShowIndicator:
-                if (chunk.Action != null && OnActionRequested.HasDelegate)
+                if (chunk.Action != null)
                 {
-                    await OnActionRequested.InvokeAsync(chunk.Action with
+                    // Track action for badge display
+                    _currentAssistantMessage?.Actions.Add(chunk.Action);
+
+                    // Notify parent about action
+                    if (OnActionLogged.HasDelegate)
                     {
-                        Parameters = new Dictionary<string, string>(chunk.Action.Parameters)
+                        await OnActionLogged.InvokeAsync(chunk.Action);
+                    }
+
+                    if (OnActionRequested.HasDelegate)
+                    {
+                        await OnActionRequested.InvokeAsync(chunk.Action with
                         {
-                            ["__showIndicator"] = "true"
-                        }
-                    });
+                            Parameters = new Dictionary<string, string>(chunk.Action.Parameters)
+                            {
+                                ["__showIndicator"] = "true"
+                            }
+                        });
+                    }
                 }
                 break;
 
             case OrchestratedChunkType.ExecuteAction:
-                if (chunk.Action != null && OnActionRequested.HasDelegate)
+                if (chunk.Action != null)
                 {
-                    await OnActionRequested.InvokeAsync(chunk.Action);
+                    if (OnActionRequested.HasDelegate)
+                    {
+                        await OnActionRequested.InvokeAsync(chunk.Action);
+                    }
                 }
                 break;
 
             case OrchestratedChunkType.ProjectSelected:
-                if (chunk.ProjectId.HasValue && OnProjectSelected.HasDelegate)
+                if (chunk.ProjectId.HasValue)
                 {
-                    await OnProjectSelected.InvokeAsync(chunk.ProjectId.Value);
+                    // Create a project action for badge display
+                    var projectAction = new DemoAction(
+                        DemoActionType.SelectProject,
+                        new Dictionary<string, string> { ["id"] = chunk.ProjectId.Value.ToString() });
+                    _currentAssistantMessage?.Actions.Add(projectAction);
+
+                    // Notify parent about action
+                    if (OnActionLogged.HasDelegate)
+                    {
+                        await OnActionLogged.InvokeAsync(projectAction);
+                    }
+
+                    if (OnProjectSelected.HasDelegate)
+                    {
+                        await OnProjectSelected.InvokeAsync(chunk.ProjectId.Value);
+                    }
                 }
                 break;
 
@@ -268,8 +417,19 @@
 
     private async Task ScrollToBottom()
     {
-        await Task.Yield();
-        await JS.InvokeVoidAsync("eval", "document.querySelector('[data-chat-messages]')?.scrollTo({ top: 999999, behavior: 'smooth' })");
+        try
+        {
+            await Task.Yield();
+            await JS.InvokeVoidAsync("eval", "document.querySelector('[data-chat-messages]')?.scrollTo({ top: 999999, behavior: 'smooth' })");
+        }
+        catch (JSDisconnectedException)
+        {
+            // Component disposed, ignore
+        }
+        catch (Exception)
+        {
+            // JS interop failed, ignore scroll
+        }
     }
 
     private static string GetMessageClasses(ChatRole role)
@@ -280,6 +440,32 @@
             ChatRole.Assistant => "bg-[#1c2529] text-white",
             _ => "bg-[#1c2529] text-white"
         };
+    }
+
+    private static string GetActionTypeClass(DemoActionType type) => type switch
+    {
+        DemoActionType.SelectProject => "text-green-400",
+        _ => "text-primary"
+    };
+
+    private static string GetActionIndicatorClass(DemoActionType type) => type switch
+    {
+        DemoActionType.SelectProject => "bg-green-500/10 border border-green-500/20",
+        _ => "bg-primary/10 border border-primary/20"
+    };
+
+    private static string GetActionDisplayName(DemoActionType type) => type switch
+    {
+        DemoActionType.SelectProject => "PROJECT",
+        _ => type.ToString().ToUpperInvariant()
+    };
+
+    public void ClearMessages()
+    {
+        _displayMessages.Clear();
+        _currentAssistantMessage = null;
+        _streamingContent = string.Empty;
+        StateHasChanged();
     }
 
     private string GetPlaceholder()
@@ -294,7 +480,13 @@
 
     private static string FormatMessage(string content)
     {
-        // Simple markdown-like formatting
+        // Normalize multiple consecutive newlines to maximum 2 (one blank line)
+        content = System.Text.RegularExpressions.Regex.Replace(
+            content, @"\n{3,}", "\n\n");
+
+        // Trim leading/trailing whitespace
+        content = content.Trim();
+
         // Convert **bold** to <strong>
         content = System.Text.RegularExpressions.Regex.Replace(
             content, @"\*\*(.+?)\*\*", "<strong>$1</strong>");
@@ -314,8 +506,16 @@
 
     public ValueTask DisposeAsync()
     {
-        _streamCts?.Cancel();
+        try
+        {
+            _streamCts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Already disposed
+        }
         _streamCts?.Dispose();
+        _streamCts = null;
         return ValueTask.CompletedTask;
     }
 }

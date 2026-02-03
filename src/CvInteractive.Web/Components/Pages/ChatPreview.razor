@@ -2,7 +2,6 @@
 @layout AdminLayout
 @attribute [Authorize]
 @rendermode InteractiveServer
-@inject IChatOrchestrator ChatOrchestrator
 @inject IConversationStateService ConversationStateService
 @inject IProjectIndexService ProjectIndexService
 @inject IProjectStorageService ProjectStorage
@@ -49,7 +48,7 @@
                 <select
                     @bind="_startingProjectId"
                     class="w-full bg-[#1b2734] border border-[#29374a] rounded-lg px-2 py-1.5 text-white text-xs focus:outline-none focus:border-primary"
-                    disabled="@(_isStreaming || _messages.Count > 0)">
+                    disabled="@(_actionLog.Count > 0)">
                     <option value="">Index Phase - No Project</option>
                     @foreach (var project in _projects)
                     {
@@ -85,15 +84,13 @@
             <div class="space-y-2">
                 <button
                     @onclick="ResetSession"
-                    class="w-full py-1.5 px-3 bg-[#1b2734] text-[#9dadb9] rounded-lg hover:bg-[#29374a] hover:text-white transition-colors flex items-center justify-center gap-2 text-sm"
-                    disabled="@_isStreaming">
+                    class="w-full py-1.5 px-3 bg-[#1b2734] text-[#9dadb9] rounded-lg hover:bg-[#29374a] hover:text-white transition-colors flex items-center justify-center gap-2 text-sm">
                     <span class="material-symbols-outlined text-base">restart_alt</span>
                     Reset Session
                 </button>
                 <button
                     @onclick="ClearChat"
-                    class="w-full py-1.5 px-3 bg-[#1b2734] text-[#9dadb9] rounded-lg hover:bg-[#29374a] hover:text-white transition-colors flex items-center justify-center gap-2 text-sm"
-                    disabled="@(_isStreaming || _messages.Count == 0)">
+                    class="w-full py-1.5 px-3 bg-[#1b2734] text-[#9dadb9] rounded-lg hover:bg-[#29374a] hover:text-white transition-colors flex items-center justify-center gap-2 text-sm">
                     <span class="material-symbols-outlined text-base">delete</span>
                     Clear Messages
                 </button>
@@ -154,7 +151,7 @@
                             <span class="text-white text-xs font-semibold flex items-center gap-2">
                                 <span class="material-symbols-outlined text-sm text-amber-400">psychology</span>
                                 System Prompt
-                                <span class="text-[#5a6f82] font-normal">(@_debugContext.SystemPrompt.Length chars)</span>
+                                <span class="text-[#5a6f82] font-normal">(@(_debugContext.SystemPrompt?.Length ?? 0) chars)</span>
                             </span>
                             <span class="material-symbols-outlined text-[#9dadb9] text-sm">
                                 @(_expandSystemPrompt ? "expand_less" : "expand_more")
@@ -162,7 +159,7 @@
                         </button>
                         @if (_expandSystemPrompt)
                         {
-                            <pre class="p-3 pt-0 text-[10px] text-[#9dadb9] whitespace-pre-wrap font-mono leading-relaxed max-h-[300px] overflow-y-auto">@_debugContext.SystemPrompt</pre>
+                            <pre class="p-3 pt-0 text-[10px] text-[#9dadb9] whitespace-pre-wrap font-mono leading-relaxed max-h-[300px] overflow-y-auto">@(_debugContext.SystemPrompt ?? "(not set)")</pre>
                         }
                     </div>
 
@@ -255,103 +252,16 @@
 
     <!-- Center Panel: Chat Interface (flex-1, min 400px) -->
     <main class="flex-1 min-w-[400px] flex flex-col bg-background-dark border-r border-[#29374a]">
-        <!-- Messages Area -->
-        <div class="flex-1 overflow-y-auto p-4 space-y-3" @ref="_messagesContainer">
-            @if (_messages.Count == 0)
-            {
-                <div class="h-full flex items-center justify-center">
-                    <div class="text-center">
-                        <span class="material-symbols-outlined text-5xl text-[#29374a]">chat</span>
-                        <p class="text-[#9dadb9] mt-3 text-sm">Start a conversation to preview the chat</p>
-                        <p class="text-[#9dadb9] text-xs mt-1">Phase: @_currentPhase</p>
-                    </div>
-                </div>
-            }
-            else
-            {
-                @foreach (var message in _messages)
-                {
-                    <div class="flex @(message.Role == ChatRole.User ? "justify-end" : "justify-start")">
-                        <div class="max-w-[85%] @(message.Role == ChatRole.User ? "bg-primary text-white" : "bg-[#1b2734] text-white") rounded-2xl px-4 py-2.5 text-sm">
-                            @if (message.Role == ChatRole.Assistant && string.IsNullOrEmpty(message.Content))
-                            {
-                                <div class="flex items-center gap-2">
-                                    <div class="size-2 bg-[#9dadb9] rounded-full animate-bounce"></div>
-                                    <div class="size-2 bg-[#9dadb9] rounded-full animate-bounce [animation-delay:0.2s]"></div>
-                                    <div class="size-2 bg-[#9dadb9] rounded-full animate-bounce [animation-delay:0.4s]"></div>
-                                </div>
-                            }
-                            else
-                            {
-                                <p class="whitespace-pre-wrap">@message.Content</p>
-                            }
-                        </div>
-                    </div>
-
-                    @* Show action indicator if this message triggered actions *@
-                    @if (message.Actions.Count > 0)
-                    {
-                        <div class="flex justify-start pl-4 flex-wrap gap-1">
-                            @foreach (var action in message.Actions)
-                            {
-                                <div class="@GetActionIndicatorClass(action.Type) rounded-lg px-2 py-1 text-xs inline-flex items-center">
-                                    <span class="font-medium @GetActionTypeClass(action.Type)">@GetActionDisplayName(action.Type)</span>
-                                    @if (action.Type == DemoActionType.SelectProject)
-                                    {
-                                        <span class="ml-1.5 text-[#9dadb9]">id=@action.GetParameter("id")</span>
-                                    }
-                                    else if (!string.IsNullOrEmpty(action.GetParameter("selector")))
-                                    {
-                                        <span class="ml-1.5 text-[#9dadb9]">@action.GetParameter("selector")</span>
-                                    }
-                                    else if (!string.IsNullOrEmpty(action.GetParameter("url")))
-                                    {
-                                        <span class="ml-1.5 text-[#9dadb9]">@action.GetParameter("url")</span>
-                                    }
-                                </div>
-                            }
-                        </div>
-                    }
-                }
-            }
-
-            @if (!string.IsNullOrEmpty(_errorMessage))
-            {
-                <div class="flex justify-center">
-                    <div class="bg-red-900/50 border border-red-700 text-red-200 rounded-lg px-3 py-2 flex items-center gap-2 text-sm">
-                        <span class="material-symbols-outlined text-base">error</span>
-                        @_errorMessage
-                    </div>
-                </div>
-            }
-        </div>
-
-        <!-- Input Area -->
-        <div class="border-t border-[#29374a] p-3 bg-[#0d141c]">
-            <form @onsubmit="SendMessage" class="flex gap-2">
-                <input
-                    @ref="_inputElement"
-                    type="text"
-                    @bind="_userInput"
-                    @bind:event="oninput"
-                    placeholder="Type a message..."
-                    class="flex-1 bg-[#1b2734] border border-[#29374a] rounded-full px-4 py-2 text-white text-sm placeholder-[#9dadb9] focus:outline-none focus:border-primary"
-                    disabled="@_isStreaming" />
-                <button
-                    type="submit"
-                    class="bg-primary text-white rounded-full size-9 flex items-center justify-center hover:bg-primary/80 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    disabled="@(_isStreaming || string.IsNullOrWhiteSpace(_userInput))">
-                    @if (_isStreaming)
-                    {
-                        <span class="material-symbols-outlined text-lg animate-spin">progress_activity</span>
-                    }
-                    else
-                    {
-                        <span class="material-symbols-outlined text-lg">send</span>
-                    }
-                </button>
-            </form>
-        </div>
+        <ChatPanel
+            @ref="_chatPanel"
+            ProjectId="@_selectedProject?.Id"
+            ProjectName="@_selectedProjectName"
+            Slug="admin-preview"
+            SessionId="@_sessionId"
+            ShowActionBadges="true"
+            OnActionRequested="HandleChatActionRequested"
+            OnProjectSelected="HandleChatProjectSelected"
+            OnActionLogged="HandleActionLogged" />
     </main>
 
     <!-- Right Panel: Demo (50%) -->
@@ -392,20 +302,16 @@
 <script src="/js/demo-controller.js"></script>
 
 @code {
-    private readonly List<DisplayMessage> _messages = [];
     private readonly List<DemoAction> _actionLog = [];
-    private string _userInput = string.Empty;
-    private bool _isStreaming;
-    private string? _errorMessage;
-    private CancellationTokenSource? _cts;
-    private ElementReference _messagesContainer;
-    private ElementReference _inputElement;
 
     // Session state
     private string _sessionId = Guid.NewGuid().ToString("N");
     private string _currentPhase = "Index";
     private string? _selectedProjectName;
     private string _startingProjectId = string.Empty;
+
+    // Chat panel reference
+    private ChatPanel? _chatPanel;
 
     // Demo panel
     private DemoPanel? _demoPanel;
@@ -426,204 +332,58 @@
     private DateTime? _debugCapturedAt;
     private string _rawLlmOutput = string.Empty;
 
-    private class DisplayMessage
-    {
-        public ChatRole Role { get; set; }
-        public string Content { get; set; } = string.Empty;
-        public List<DemoAction> Actions { get; set; } = [];
-    }
-
     protected override async Task OnInitializedAsync()
     {
-        Logger.LogDebug("Initializing chat preview");
-        _projects = (await ProjectIndexService.GetProjectsAsync()).ToList();
-    }
-
-    private async Task SendMessage()
-    {
-        if (string.IsNullOrWhiteSpace(_userInput) || _isStreaming)
-            return;
-
-        _errorMessage = null;
-        var userMessage = _userInput.Trim();
-        _userInput = string.Empty;
-
-        // Initialize session with starting project if first message and project selected
-        if (_messages.Count == 0 && !string.IsNullOrEmpty(_startingProjectId))
-        {
-            if (int.TryParse(_startingProjectId, out var projectId))
-            {
-                ConversationStateService.TransitionPhase(
-                    _sessionId,
-                    ConversationPhase.ProjectSelected,
-                    projectId);
-
-                // Load the full project entity for the demo panel
-                _selectedProject = await ProjectStorage.GetProjectByIdAsync(projectId);
-                if (_selectedProject != null)
-                {
-                    _selectedProjectName = _selectedProject.Name;
-                    _currentPhase = "ProjectSelected";
-                }
-            }
-        }
-
-        // Add user message
-        _messages.Add(new DisplayMessage { Role = ChatRole.User, Content = userMessage });
-
-        // Add placeholder for assistant response
-        var assistantMessage = new DisplayMessage { Role = ChatRole.Assistant, Content = string.Empty };
-        _messages.Add(assistantMessage);
-
-        _isStreaming = true;
-        StateHasChanged();
-
-        _cts = new CancellationTokenSource();
-
         try
         {
-            var demoState = DemoStateService.GetState(_sessionId);
-            var context = new OrchestratorContext(
-                ProjectId: _selectedProject?.Id,
-                Slug: "admin-preview",
-                DemoState: demoState);
-
-            // Capture debug context if panel is visible
-            if (_showDebugContext)
-            {
-                var state = ConversationStateService.GetOrCreate(_sessionId);
-                _debugContext = await PhasedContextBuilder.BuildContextAsync(state, demoState);
-                _debugMessages = state.GetChatMessages();
-                _debugMessageCount = _debugMessages.Count;
-                _debugCapturedAt = DateTime.Now;
-            }
-
-            Logger.LogDebug("Starting orchestrated chat request. Session: {SessionId}", _sessionId);
-
-            // Clear raw output for new message
-            _rawLlmOutput = string.Empty;
-
-            await foreach (var chunk in ChatOrchestrator.ProcessStreamAsync(
-                _sessionId, userMessage, context, _cts.Token))
-            {
-                switch (chunk.Type)
-                {
-                    case OrchestratedChunkType.RawText:
-                        // Accumulate raw LLM output for debugging
-                        _rawLlmOutput += chunk.Text;
-                        break;
-
-                    case OrchestratedChunkType.Text:
-                        assistantMessage.Content += chunk.Text;
-                        break;
-
-                    case OrchestratedChunkType.ShowIndicator:
-                        if (chunk.Action != null)
-                        {
-                            _actionLog.Add(chunk.Action);
-                            assistantMessage.Actions.Add(chunk.Action);
-                            Logger.LogDebug("Action indicator: {Type}", chunk.Action.Type);
-
-                            // Execute indicator on demo panel
-                            if (_demoPanel != null)
-                            {
-                                var indicatorAction = new DemoAction(
-                                    chunk.Action.Type,
-                                    new Dictionary<string, string>(chunk.Action.Parameters)
-                                    {
-                                        ["__showIndicator"] = "true"
-                                    });
-                                await _demoPanel.ExecuteActionAsync(indicatorAction);
-                            }
-                        }
-                        break;
-
-                    case OrchestratedChunkType.ExecuteAction:
-                        if (chunk.Action != null)
-                        {
-                            Logger.LogDebug("Action executed: {Type}", chunk.Action.Type);
-
-                            // Execute action on demo panel
-                            if (_demoPanel != null)
-                            {
-                                await _demoPanel.ExecuteActionAsync(chunk.Action);
-                            }
-                        }
-                        break;
-
-                    case OrchestratedChunkType.ProjectSelected:
-                        if (chunk.ProjectId.HasValue)
-                        {
-                            // Add PROJECT marker to logs
-                            var projectAction = new DemoAction(
-                                DemoActionType.SelectProject,
-                                new Dictionary<string, string> { ["id"] = chunk.ProjectId.Value.ToString() });
-                            _actionLog.Add(projectAction);
-                            assistantMessage.Actions.Add(projectAction);
-
-                            // Load full project entity for demo panel
-                            _selectedProject = await ProjectStorage.GetProjectByIdAsync(chunk.ProjectId.Value);
-                            _selectedProjectName = _selectedProject?.Name;
-                            _currentPhase = "ProjectSelected";
-                            Logger.LogInformation("Project selected: {ProjectId}", chunk.ProjectId.Value);
-                        }
-                        break;
-
-                    case OrchestratedChunkType.Complete:
-                        // Update phase from conversation state
-                        var state = ConversationStateService.Get(_sessionId);
-                        if (state != null)
-                        {
-                            _currentPhase = state.CurrentPhase.ToString();
-                            if (state.SelectedProjectId.HasValue)
-                            {
-                                var proj = _projects.FirstOrDefault(p => p.Id == state.SelectedProjectId.Value);
-                                _selectedProjectName = proj?.Name;
-                            }
-                        }
-                        break;
-                }
-
-                StateHasChanged();
-            }
-
-            Logger.LogDebug("Chat response complete, length: {Length}", assistantMessage.Content.Length);
-        }
-        catch (OperationCanceledException)
-        {
-            Logger.LogDebug("Chat request cancelled");
-        }
-        catch (ChatServiceException ex)
-        {
-            Logger.LogError(ex, "Chat service error");
-            _errorMessage = ex.Message;
-            _messages.Remove(assistantMessage);
+            Logger.LogDebug("Initializing chat preview");
+            _projects = (await ProjectIndexService.GetProjectsAsync()).ToList();
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Unexpected error during chat");
-            _errorMessage = "An unexpected error occurred. Please try again.";
-            _messages.Remove(assistantMessage);
-        }
-        finally
-        {
-            _isStreaming = false;
-            _cts?.Dispose();
-            _cts = null;
-            StateHasChanged();
-            await FocusInputAsync();
+            Logger.LogError(ex, "Failed to initialize chat preview");
+            _projects = [];
         }
     }
 
-    private async Task FocusInputAsync()
+    private async Task HandleChatActionRequested(DemoAction action)
     {
-        try
+        Logger.LogDebug("Chat action requested: {Type}", action.Type);
+
+        // Execute action on demo panel
+        if (_demoPanel != null)
         {
-            await _inputElement.FocusAsync();
+            await _demoPanel.ExecuteActionAsync(action);
         }
-        catch
+    }
+
+    private async Task HandleChatProjectSelected(int projectId)
+    {
+        Logger.LogInformation("Project selected via chat: {ProjectId}", projectId);
+
+        // Load full project entity for demo panel
+        _selectedProject = await ProjectStorage.GetProjectByIdAsync(projectId);
+        _selectedProjectName = _selectedProject?.Name;
+        _currentPhase = "ProjectSelected";
+
+        // Update debug context
+        await RefreshDebugContextIfVisible();
+
+        StateHasChanged();
+    }
+
+    private void HandleActionLogged(DemoAction action)
+    {
+        _actionLog.Add(action);
+        Logger.LogDebug("Action logged: {Type}", action.Type);
+        StateHasChanged();
+    }
+
+    private async Task RefreshDebugContextIfVisible()
+    {
+        if (_showDebugContext)
         {
-            // Element may not be rendered yet
+            await RefreshDebugContext();
         }
     }
 
@@ -636,9 +396,8 @@
         _selectedProjectName = null;
         _selectedProject = null;
         _startingProjectId = string.Empty;
-        _messages.Clear();
+        _chatPanel?.ClearMessages();
         _actionLog.Clear();
-        _errorMessage = null;
         _rawLlmOutput = string.Empty;
         _debugContext = null;
         _debugMessages = null;
@@ -647,8 +406,7 @@
 
     private void ClearChat()
     {
-        _messages.Clear();
-        _errorMessage = null;
+        _chatPanel?.ClearMessages();
         StateHasChanged();
     }
 
@@ -684,12 +442,6 @@
     {
         DemoActionType.SelectProject => "text-green-400",
         _ => "text-primary"
-    };
-
-    private static string GetActionIndicatorClass(DemoActionType type) => type switch
-    {
-        DemoActionType.SelectProject => "bg-green-500/10 border border-green-500/20",
-        _ => "bg-primary/10 border border-primary/20"
     };
 
     private static string GetActionDisplayName(DemoActionType type) => type switch
@@ -759,14 +511,17 @@
 
     public async ValueTask DisposeAsync()
     {
-        _cts?.Cancel();
-        _cts?.Dispose();
         ConversationStateService.Clear(_sessionId);
         DemoStateService.ClearState(_sessionId);
 
         if (_demoPanel != null)
         {
             await _demoPanel.DisposeAsync();
+        }
+
+        if (_chatPanel != null)
+        {
+            await _chatPanel.DisposeAsync();
         }
     }
 }
