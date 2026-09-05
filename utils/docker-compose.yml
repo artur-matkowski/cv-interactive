@@ -1,3 +1,4 @@
+# DB_PORT is read from utils/.env — copy utils/.env.example to utils/.env first.
 services:
   postgres:
     image: postgres:16-alpine

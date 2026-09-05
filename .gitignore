@@ -50,6 +50,8 @@ wwwroot/thumbnails/*
 
 ## Docker
 docker/.env
+utils/.env
+.env
 
 ## Secrets
 appsettings.*.json
